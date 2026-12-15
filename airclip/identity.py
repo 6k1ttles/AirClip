@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import secrets
 import ssl
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
@@ -28,7 +29,7 @@ def pair_code(first: str, second: str) -> str:
 
 def new_identity() -> bytes:
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "AirClip")])
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, f"AirClip-{secrets.token_hex(6)}")])
     now = datetime.now(timezone.utc)
     cert = (
         x509.CertificateBuilder()
@@ -81,9 +82,7 @@ class Identity:
             self.trust_path.unlink(missing_ok=True)
         cert = x509.load_pem_x509_certificate(self.path.read_bytes())
         self.device = Device(name, system, cert.public_bytes(serialization.Encoding.PEM).decode())
-        self.server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        self.server.load_cert_chain(self.path)
-        self.server.verify_mode = ssl.CERT_OPTIONAL  # Anonymous discovery is limited to /ping.
+        self.server = self._new_server_context()
         self.trusted: Device | None = None
         self.client: ssl.SSLContext | None = None
         if self.trust_path.exists():
@@ -92,6 +91,12 @@ class Identity:
             except (TypeError, ValueError, AttributeError, ssl.SSLError, x509.ExtensionNotFound):
                 self.trust_path.replace(self.trust_path.with_suffix(".invalid.json"))
 
+    def _new_server_context(self) -> ssl.SSLContext:
+        server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        server.load_cert_chain(self.path)
+        server.verify_mode = ssl.CERT_OPTIONAL  # Anonymous discovery is limited to /ping.
+        return server
+
     def _trust(self, peer: Device) -> None:
         client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         # Trust just the self-signed certificate verified on the two screens.
@@ -99,22 +104,27 @@ class Identity:
         client.check_hostname = False
         client.load_verify_locations(cadata=peer.cert)
         client.load_cert_chain(self.path)
-        self.server.load_verify_locations(cadata=peer.cert)
+        server = self._new_server_context()
+        server.load_verify_locations(cadata=peer.cert)
+        self.server = server
         self.client = client
         self.trusted = peer
 
     def pair(self, peer: Device) -> None:
         if self.trusted or peer.id == self.device.id:
             raise ValueError("Сначала отключите прежнее устройство.")
+        old_server = self.server
         self._trust(peer)
         try:
             write_atomic(self.trust_path, json.dumps(asdict(peer)).encode())
         except OSError:
+            self.server = old_server
             self.client = self.trusted = None
             raise
 
     def forget(self) -> None:
         self.trust_path.unlink(missing_ok=True)
+        self.server = self._new_server_context()
         self.client = self.trusted = None
 
     def authorized(self, transport) -> bool:

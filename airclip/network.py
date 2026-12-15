@@ -44,7 +44,9 @@ class Network:
         self.get_pin = get_pin
         self.available: dict[str, Peer] = {}
         self.wake = asyncio.Event()
-        self.discovery = self.session = self.runner = None
+        self.discovery = self.session = self.runner = self.site = None
+        self.host = "0.0.0.0"
+        self.port = 0
         self.jobs = []
         self.notice = ""
         self._last_snapshot = None
@@ -81,10 +83,11 @@ class Network:
         app = web.Application(client_max_size=1024)
         app.router.add_get("/ping", self._ping, allow_head=False)
         app.router.add_get("/clipboard", self._clipboard, allow_head=False)
+        self.host = host
         self.runner = web.AppRunner(app, access_log=None, shutdown_timeout=1)
         await self.runner.setup()
-        site = web.TCPSite(self.runner, host, 0, ssl_context=self.identity.server)
-        await site.start()
+        self.site = web.TCPSite(self.runner, host, 0, ssl_context=self.identity.server)
+        await self.site.start()
         self.port = self.runner.addresses[0][1]
         self.session = aiohttp.ClientSession(
             timeout=PING_TIMEOUT,
@@ -231,17 +234,35 @@ class Network:
             self.available = {p.device.id: p for p in found if p}
             self._publish()
 
+    async def _rebind_tls(self):
+        if not self.runner:
+            return
+        if self.site:
+            await self.site.stop()
+        try:
+            self.site = web.TCPSite(self.runner, self.host, self.port, ssl_context=self.identity.server)
+            await self.site.start()
+        except OSError:
+            self.site = web.TCPSite(self.runner, self.host, 0, ssl_context=self.identity.server)
+            await self.site.start()
+            self.port = self.runner.addresses[0][1]
+            if self.discovery:
+                self.discovery.port = self.port
+                self.discovery.addresses = ()
+
     async def pair(self, uid: str, code: str):
         peer = self.available.get(uid)
         if not peer or pair_code(self.identity.device.id, uid) != code:
             raise ValueError("Устройство недоступно. Повторите поиск.")
         self.identity.pair(peer.device)
+        await self._rebind_tls()
         self.available = {uid: peer}
         self._publish()
         self.wake.set()
 
     async def forget(self):
         self.identity.forget()
+        await self._rebind_tls()
         self.available.clear()
         self._publish()
         self.wake.set()

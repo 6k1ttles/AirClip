@@ -1,9 +1,11 @@
 import base64
 import ctypes
 import io
+import re
 import sys
 import threading
 import unittest
+from collections import Counter
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -156,6 +158,13 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         self.app.desktop.copy.assert_called_once_with({"type": "text", "data": "тест"})
         self.app.desktop.paste.assert_not_called()
         self.app.desktop.sound.assert_called_once()
+
+    def test_no_duplicate_html_ids(self):
+        from airclip.app import settings_html
+        html = settings_html()
+        ids = re.findall(r'id="([^"]+)"', html)
+        dups = [k for k, v in Counter(ids).items() if v > 1]
+        self.assertEqual(dups, [])
 
     async def test_no_overwrite_on_failure(self):
         self.app.network.fetch.side_effect = TransferError("Нет подключения")

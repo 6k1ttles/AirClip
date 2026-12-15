@@ -35,6 +35,18 @@
       <symbol id="laptop" viewBox="0 0 24 24">
         <rect x="3.5" y="4.5" width="17" height="12" rx="1.8"/><path d="M1.5 19.5h21"/>
       </symbol>
+      <symbol id="history" viewBox="0 0 24 24">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+      </symbol>
+      <symbol id="text" viewBox="0 0 24 24">
+        <path d="M4 7h16M4 12h16M4 17h10"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -54,7 +66,20 @@
     <button class="icon" id="close" aria-label="Скрыть окно" title="Скрыть окно (Esc)"><svg><use href="#x"/></svg></button>
   </header>
 
+  <nav class="tabs" id="tabs" role="tablist">
+    <button type="button" class="tab active" id="tab-settings" role="tab" aria-selected="true">Настройки</button>
+    <button type="button" class="tab" id="tab-history" role="tab" aria-selected="false">Журнал <span id="history-count" hidden>0</span></button>
+  </nav>
+
   <main id="settings">
+    <div id="update-banner" class="panel update-banner" hidden>
+      <svg class="setting-icon"><use href="#download"/></svg>
+      <div class="update-text">
+        <strong id="update-title">Доступно обновление</strong>
+        <small id="update-sub"></small>
+      </div>
+      <button id="update-btn" class="pin-btn" type="button">Обновить</button>
+    </div>
     <button id="connection" class="panel">
       <svg id="art" viewBox="0 0 174 124" aria-hidden="true">
         <defs>
@@ -158,6 +183,19 @@
     </div>
   </main>
 
+  <main id="history" hidden>
+    <div class="section-title history-head">
+      <h2>Журнал передач</h2>
+      <button id="history-clear" class="link" type="button" hidden>Очистить</button>
+    </div>
+    <div id="history-list"></div>
+    <div class="empty history-empty" id="history-empty">
+      <div class="radar"><svg><use href="#history"/></svg></div>
+      <strong>Передач пока не было</strong>
+      <p>Текст и изображения, переданные за эту сессию, появятся здесь для быстрого повтора.</p>
+    </div>
+  </main>
+
   <main id="devices" hidden>
     <div class="heading">
       <button class="icon" id="to-settings" title="Назад" aria-label="Назад"><svg><use href="#back"/></svg></button>
@@ -199,8 +237,8 @@
     </section>
   </main>
   <footer>
-    <span><svg><use href="#lock"/></svg>Шифрование TLS</span>
-    <span id="version"></span>
+    <span><svg><use href="#lock"/></svg>TLS + AES-256</span>
+    <button id="check-update" class="version-btn" type="button" title="Проверить обновления"><span id="version"></span></button>
   </footer>
   <div id="message" role="status" hidden></div>
   <script>/* JS */</script>

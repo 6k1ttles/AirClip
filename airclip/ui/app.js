@@ -1,7 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const switches = ["auto_paste", "autostart", "sound"];
-let state, selected, editing = false, busy = false, pinDirty = false, toastTimer, lastList;
+let state, selected, editing = false, busy = false, pinDirty = false, toastTimer, lastList, lastHistory;
+let activeTab = "settings";
 let revision = 0;
 
 function message(text, error = false) {
@@ -9,7 +10,7 @@ function message(text, error = false) {
   $("message").hidden = !text;
   $("message").textContent = text || "";
   $("message").classList.toggle("error", error);
-  if (text) toastTimer = setTimeout(() => { $("message").hidden = true; }, error ? 4800 : 1600);
+  if (text) toastTimer = setTimeout(() => { $("message").hidden = true; }, error ? 4800 : 1800);
 }
 
 function showKeys() {
@@ -32,6 +33,19 @@ function showKeys() {
   $("hotkey").setAttribute("aria-label", "Изменить сочетание " + state.settings.hotkey);
 }
 
+function setTab(tab) {
+  activeTab = tab;
+  const inDevices = !$("devices").hidden;
+  $("tabs").hidden = inDevices;
+  $("settings").hidden = inDevices || tab !== "settings";
+  $("history").hidden = inDevices || tab !== "history";
+  $("tab-settings").classList.toggle("active", tab === "settings");
+  $("tab-history").classList.toggle("active", tab === "history");
+  $("tab-settings").setAttribute("aria-selected", String(tab === "settings"));
+  $("tab-history").setAttribute("aria-selected", String(tab === "history"));
+  if (tab === "history" && state) renderHistory();
+}
+
 function render(next) {
   const prev = state;
   state = next;
@@ -41,9 +55,23 @@ function render(next) {
     $("pin").value = state.settings.pin || "";
     $("pin-save").hidden = true;
   }
-  $("version").textContent = "v" + state.version;
+  $("version").textContent = "v" + state.version + (state.update ? " · ↑" : "");
   $("my-name").textContent = state.local.name;
   document.body.classList.toggle("online", state.online);
+
+  const count = (state.history || []).length;
+  $("history-count").textContent = String(count);
+  $("history-count").hidden = !count;
+
+  const upd = state.update;
+  $("update-banner").hidden = !upd;
+  if (upd) {
+    $("update-title").textContent = "Доступна версия v" + upd.version;
+    $("update-sub").textContent = upd.asset_name || "GitHub Releases";
+    $("update-btn").disabled = !!state.updating;
+    $("update-btn").textContent = state.updating ? "Загрузка…" : "Обновить";
+  }
+
   let title = "Поиск устройств…";
   let detail = "Откройте AirClip на втором компьютере в этой сети.";
   if (state.paired) {
@@ -67,6 +95,62 @@ function render(next) {
   $("hotkey").classList.toggle("unavailable", !!state.warning);
   $("hotkey").title = state.warning || "Изменить горячую клавишу";
   if (!$("devices").hidden) renderDevices();
+  if (!$("history").hidden) renderHistory();
+}
+
+function renderHistory() {
+  const items = state.history || [];
+  const sig = JSON.stringify(items);
+  if (lastHistory === sig) return;
+  lastHistory = sig;
+  $("history-empty").hidden = !!items.length;
+  $("history-clear").hidden = !items.length;
+  const list = $("history-list");
+  list.replaceChildren();
+  for (const item of items) {
+    const card = document.createElement("div");
+    card.className = "panel h-item";
+
+    const iconWrap = document.createElement("div");
+    iconWrap.className = "h-icon";
+    if (item.kind === "image" && item.thumb) {
+      const img = document.createElement("img");
+      img.src = item.thumb;
+      img.alt = "";
+      iconWrap.append(img);
+    } else {
+      iconWrap.innerHTML = '<svg><use href="#text"/></svg>';
+    }
+
+    const body = document.createElement("div");
+    body.className = "h-body";
+
+    const top = document.createElement("div");
+    top.className = "h-top";
+    const dir = document.createElement("span");
+    dir.className = "h-dir " + item.direction;
+    dir.textContent = item.direction === "in" ? "↓ От " + item.peer : "↑ На " + item.peer;
+    const meta = document.createElement("span");
+    meta.textContent = "· " + item.time + " · " + item.meta;
+    top.append(dir, meta);
+
+    const summary = document.createElement("div");
+    summary.className = "h-summary";
+    summary.textContent = item.summary;
+    summary.title = item.summary;
+    body.append(top, summary);
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "h-copy";
+    copyBtn.title = "Скопировать в буфер";
+    copyBtn.setAttribute("aria-label", "Скопировать в буфер");
+    copyBtn.innerHTML = '<svg><use href="#copy"/></svg>';
+    copyBtn.onclick = () => action("copy_history", item.id);
+
+    card.append(iconWrap, body, copyBtn);
+    list.append(card);
+  }
 }
 
 function renderDevices() {
@@ -109,6 +193,10 @@ async function action(method, ...args) {
   if (busy || !state) return;
   ++revision;
   busy = true;
+  if (method === "install_update") {
+    $("update-btn").disabled = true;
+    $("update-btn").textContent = "Загрузка…";
+  }
   try {
     const result = await window.pywebview.api[method](...args);
     if (result.error) {
@@ -116,7 +204,10 @@ async function action(method, ...args) {
       message(result.error, true);
     } else {
       render(result);
-      if (method === "change") message("Сохранено");
+      if (result.notice_toast) message(result.notice_toast);
+      else if (method === "change") message("Сохранено");
+      else if (method === "copy_history") message("Скопировано в буфер");
+      else if (method === "clear_history") message("Журнал очищен");
     }
   } catch {
     render(state);
@@ -134,9 +225,9 @@ function endEdit() {
 
 function back() {
   selected = null;
-  $("settings").hidden = false;
   $("devices").hidden = true;
   $("keep").click();
+  setTab(activeTab);
 }
 
 function closeWindow() {
@@ -168,11 +259,18 @@ async function savePin(value = $("pin").value) {
 }
 
 $("close").onclick = closeWindow;
+$("tab-settings").onclick = () => setTab("settings");
+$("tab-history").onclick = () => { endEdit(); resetPinEdit(); setTab("history"); };
+$("history-clear").onclick = () => action("clear_history");
+$("check-update").onclick = () => action("check_updates");
+$("update-btn").onclick = () => action("install_update");
 $("connection").onclick = () => {
   if (!state) return;
   resetPinEdit();
   $("devices").hidden = false;
+  $("tabs").hidden = true;
   $("settings").hidden = true;
+  $("history").hidden = true;
   renderDevices();
 };
 $("pin").oninput = () => {

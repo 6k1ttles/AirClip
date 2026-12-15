@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.1.0)"
         required: false
-        default: "v1.0.0"
+        default: "v1.1.0"
 
 permissions:
   contents: write
@@ -124,11 +124,26 @@ jobs:
     needs: [build-macos, build-windows]
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
+
+      - name: Generate SHA256 checksums and winget installer manifest
+        id: pkg
+        run: |
+          TAG="${{ github.event_name == 'push' && github.ref_name || inputs.tag }}"
+          VER="${TAG#v}"
+          (cd release-assets && sha256sum AirClip.dmg AirClip.exe > checksums.txt)
+          EXE_SHA=$(sha256sum release-assets/AirClip.exe | awk '{print toupper($1)}')
+          sed -e "s/PackageVersion: .*/PackageVersion: ${VER}/" \
+              -e "s|/download/v[^/]*/|/download/${TAG}/|" \
+              -e "s/REPLACE_WITH_RELEASE_EXE_SHA256/${EXE_SHA}/" \
+              packaging/winget/6k1ttles.AirClip.installer.yaml > release-assets/6k1ttles.AirClip.installer.yaml
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -139,3 +154,5 @@ jobs:
           files: |
             release-assets/AirClip.dmg
             release-assets/AirClip.exe
+            release-assets/checksums.txt
+            release-assets/6k1ttles.AirClip.installer.yaml

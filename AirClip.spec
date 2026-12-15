@@ -93,8 +93,11 @@ if mac:
         icon="build/AirClip.icns",
         bundle_identifier="local.airclip.desktop",
         info_plist={
-            "CFBundleShortVersionString": "1.0.0",
-            "CFBundleVersion": "1",
+            "CFBundleName": "AirClip",
+            "CFBundleDisplayName": "AirClip",
+            "CFBundleGetInfoString": "AirClip — Zero-cloud Universal Clipboard",
+            "CFBundleShortVersionString": "1.1.0",
+            "CFBundleVersion": "2",
             "LSUIElement": True,
             "NSHighResolutionCapable": True,
             "NSLocalNetworkUsageDescription": "AirClip ищет второй компьютер в локальной сети для обмена текстом и изображениями.",

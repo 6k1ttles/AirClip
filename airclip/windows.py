@@ -77,6 +77,7 @@ close_clipboard = api("CloseClipboard", w.BOOL)
 empty_clipboard = api("EmptyClipboard", w.BOOL)
 set_clipboard_data = api("SetClipboardData", w.HANDLE, w.UINT, w.HANDLE)
 register_clipboard_format = api("RegisterClipboardFormatW", w.UINT, w.LPCWSTR)
+clipboard_seq = api("GetClipboardSequenceNumber", w.DWORD)
 
 global_alloc = kernel.GlobalAlloc
 global_alloc.argtypes = (w.UINT, c.c_size_t)
@@ -286,7 +287,7 @@ class Desktop:
 
     @staticmethod
     def read():
-        return read_clipboard()
+        return read_clipboard(sequence_fn=clipboard_seq)
 
     @staticmethod
     def copy(payload):

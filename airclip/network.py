@@ -37,11 +37,12 @@ class Peer:
 class Network:
     """All mutable network state belongs to a single asyncio thread."""
 
-    def __init__(self, identity: Identity, read_clipboard, on_change=lambda state: None, get_pin=lambda: ""):
+    def __init__(self, identity: Identity, read_clipboard, on_change=lambda state: None, get_pin=lambda: "", on_transfer=None):
         self.identity = identity
         self.read_clipboard = read_clipboard
         self.on_change = on_change
         self.get_pin = get_pin
+        self.on_transfer = on_transfer
         self.available: dict[str, Peer] = {}
         self.wake = asyncio.Event()
         self.discovery = self.session = self.runner = self.site = None
@@ -144,6 +145,10 @@ class Network:
         if len(plaintext) > MAX_CLIPBOARD:
             raise web.HTTPRequestEntityTooLarge(max_size=MAX_CLIPBOARD, actual_size=len(plaintext))
         encrypted = encrypt_payload(plaintext, pin)
+        if self.on_transfer and payload.get("type") in ("text", "image"):
+            trusted = self.identity.trusted
+            if trusted:
+                self.on_transfer("out", payload, trusted.name)
         return web.Response(body=encrypted, content_type="application/octet-stream",
                             headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 

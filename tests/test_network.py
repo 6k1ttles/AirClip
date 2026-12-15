@@ -28,6 +28,11 @@ class CryptoTest(unittest.TestCase):
     def test_aes_gcm_roundtrip_and_tamper(self):
         blob = encrypt_payload(b'{"type":"text","data":"hello"}', "123456")
         self.assertEqual(decrypt_payload(blob, "123456"), b'{"type":"text","data":"hello"}')
+        compressible = b'{"type":"image","data":"' + (b"AAAA" * 200) + b'"}'
+        compressed_blob = encrypt_payload(compressible, "123456")
+        self.assertTrue(compressed_blob.startswith(b"AC2"))
+        self.assertLess(len(compressed_blob), len(compressible))
+        self.assertEqual(decrypt_payload(compressed_blob, "123456"), compressible)
         with self.assertRaises(ValueError):
             decrypt_payload(blob, "654321")
         tampered = blob[:-1] + bytes([blob[-1] ^ 0xFF])
@@ -42,6 +47,7 @@ class HandoffTest(unittest.IsolatedAsyncioTestCase):
         self.root = Path(temp.name)
         self.computers = []
         self.pins = {"PC": "482910", "Mac": "482910", "Other": "482910"}
+        self.transfers = []
         self.pc = await self.device("PC", "Windows")
         self.mac = await self.device("Mac", "macOS")
         self.discover(self.pc, self.mac)
@@ -51,7 +57,12 @@ class HandoffTest(unittest.IsolatedAsyncioTestCase):
     async def device(self, name, system):
         identity = Identity(self.root / name, name, system)
         reader = Mock(return_value={"type": "text", "data": f"Привет от {name}!\r\n🍰 你好\t"})
-        network = Network(identity, reader, get_pin=lambda: self.pins[name])
+        network = Network(
+            identity,
+            reader,
+            get_pin=lambda: self.pins[name],
+            on_transfer=lambda d, p, peer: self.transfers.append((name, d, p["type"], peer)),
+        )
         self.addAsyncCleanup(network.close)
         await network.start("127.0.0.1", advertise=False)
         self.computers.append(network)
@@ -137,6 +148,7 @@ class HandoffTest(unittest.IsolatedAsyncioTestCase):
         self.mac.read_clipboard.return_value = {"type": "image", "data": img_b64}
         self.assertEqual(await self.pc.fetch(), {"type": "image", "data": img_b64})
         self.assertEqual(self.mac.read_clipboard.call_count, 2)
+        self.assertIn(("Mac", "out", "image", "PC"), self.transfers)
         loaded = Identity(self.root / "PC", "PC", "Windows")
         self.assertEqual(loaded.device.id, self.pc.identity.device.id)
         self.assertEqual(loaded.trusted, self.mac.identity.device)

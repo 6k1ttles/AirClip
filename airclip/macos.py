@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import os
 
 import AppKit
@@ -9,10 +10,11 @@ import objc
 import pyperclip
 import Quartz as Q
 from HIServices import AXIsProcessTrusted
+from PIL import Image
 from pynput import keyboard
 from PyObjCTools import AppHelper
 
-from .clipboard import png_bytes_to_tiff_bytes, read_clipboard
+from .clipboard import image_to_png_bytes, png_bytes_to_tiff_bytes, read_clipboard
 
 # ANSI positions, just like KeyboardEvent.code in the shortcut editor. Using
 # characters would break the shortcut in Cyrillic layouts and with Option held.
@@ -34,6 +36,22 @@ def frontmost():
         app = AppKit.NSWorkspace.sharedWorkspace().frontmostApplication()
         pid = app.processIdentifier() if app else None
         return pid if pid != os.getpid() else None
+
+
+def _read_nspasteboard_png() -> bytes | None:
+    """Read PNG or TIFF directly from NSPasteboard without spawning osascript."""
+    pb = AppKit.NSPasteboard.generalPasteboard()
+    png_data = pb.dataForType_(AppKit.NSPasteboardTypePNG)
+    if png_data is not None:
+        return bytes(png_data)
+    tiff_data = pb.dataForType_(AppKit.NSPasteboardTypeTIFF)
+    if tiff_data is not None:
+        try:
+            with Image.open(io.BytesIO(bytes(tiff_data))) as img:
+                return image_to_png_bytes(img)
+        except Exception:
+            return None
+    return None
 
 
 class Desktop:
@@ -105,7 +123,10 @@ class Desktop:
     @staticmethod
     def read():
         with objc.autorelease_pool():
-            return read_clipboard()
+            return read_clipboard(
+                sequence_fn=lambda: int(AppKit.NSPasteboard.generalPasteboard().changeCount()),
+                image_reader=_read_nspasteboard_png,
+            )
 
     @staticmethod
     def copy(payload):

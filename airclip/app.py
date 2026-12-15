@@ -1,25 +1,31 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import socket
 import threading
 from dataclasses import asdict
+from datetime import datetime
 from pathlib import Path
 
 import webview
 
 from . import __version__
+from .clipboard import inspect_png_image
 from .config import Config, DEFAULT_HOTKEY, MAC
 from .identity import Identity
 from .network import Network, TransferError
 from .tray import Tray
+from .updater import check_latest_release, download_and_apply_update
 
 if MAC:
     from .macos import Desktop
 else:
     from .windows import Desktop
 
+MAX_HISTORY_ITEMS = 20
+MAX_HISTORY_BYTES = 48 * 1024 * 1024
 log = logging.getLogger(__name__)
 
 
@@ -38,8 +44,16 @@ class Bridge:
 
     def state(self):
         app = self._app
-        return dict(app.state, settings=asdict(app.config.settings), version=__version__,
-                    default_hotkey=DEFAULT_HOTKEY, warning=app.warning)
+        return dict(
+            app.state,
+            settings=asdict(app.config.settings),
+            version=__version__,
+            default_hotkey=DEFAULT_HOTKEY,
+            warning=app.warning,
+            history=app.history_snapshot(),
+            update=app.update_info,
+            updating=app.updating,
+        )
 
     def change(self, field, value):
         app = self._app
@@ -61,6 +75,56 @@ class Bridge:
     def forget(self):
         return self._network_action(self._app.network.forget())
 
+    def copy_history(self, item_id):
+        payload = self._app.get_history_payload(item_id)
+        if not payload:
+            return {"error": "Запись не найдена."}
+        try:
+            self._app.desktop.copy(payload)
+        except Exception:
+            return {"error": "Не удалось скопировать в буфер обмена."}
+        return self.state()
+
+    def clear_history(self):
+        self._app.clear_history()
+        return self.state()
+
+    def check_updates(self):
+        app = self._app
+        if not app.network.session:
+            return {"error": "Сеть ещё не готова."}
+        try:
+            found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=8)
+        except Exception:
+            return {"error": "Не удалось проверить обновления."}
+        res = self.state()
+        if not found:
+            res["notice_toast"] = f"У вас актуальная версия v{__version__}."
+        return res
+
+    def install_update(self):
+        app = self._app
+        if not app.update_info:
+            return {"error": "Нет доступного обновления."}
+        if app.updating:
+            return self.state()
+        app.updating = True
+        try:
+            restarted, note = asyncio.run_coroutine_threadsafe(
+                download_and_apply_update(app.network.session, app.update_info, app.quit),
+                app.loop,
+            ).result(timeout=185)
+        except Exception as exc:
+            return {"error": str(exc) or "Не удалось загрузить обновление."}
+        finally:
+            if not app.quitting:
+                app.updating = False
+        res = self.state()
+        res["notice_toast"] = note
+        if restarted:
+            res["restarting"] = True
+        return res
+
     def _network_action(self, action):
         try:
             asyncio.run_coroutine_threadsafe(action, self._app.loop).result(timeout=4)
@@ -81,31 +145,58 @@ class App:
         self.warning = ""
         self.quitting = False
         self.transferring = False
+        self.updating = False
+        self.update_info = None
+        self._notified_update_tag = ""
+        self._history_lock = threading.Lock()
+        self._history: list[dict] = []
+        self._history_seq = 0
         self.loop = asyncio.new_event_loop()
         self.stopping = asyncio.Event()
         self.thread = threading.Thread(target=self._serve, daemon=True, name="AirClip LAN")
         name = socket.gethostname().removesuffix(".local")[:64] or "AirClip"
         identity = Identity(directory, name, "macOS" if MAC else "Windows")
         reader = (lambda: {"type": "text", "data": "AirClip"}) if self_test else Desktop.read
-        self.network = Network(identity, reader, self._status, get_pin=lambda: self.config.settings.pin)
+        self.network = Network(
+            identity,
+            reader,
+            self._status,
+            get_pin=lambda: self.config.settings.pin,
+            on_transfer=self._record_history,
+        )
         self.state = self.network.snapshot()
         self.bridge = Bridge(self)
         self.tray = Tray(self.manual, self.show, self.quit)
         self.window = webview.create_window(
             "AirClip", html=settings_html(), js_api=self.bridge,
-            width=400, height=570, min_size=(400, 570), resizable=False,
+            width=400, height=620, min_size=(400, 620), resizable=False,
             frameless=True, easy_drag=False, shadow=True, hidden=background,
             background_color="#10131C", zoomable=False, text_select=False,
         )
         self.window.events.closing += self._on_close
         if MAC:
             self.window.events.before_show += self._accessory
+            self.window.events.shown += self._accessory
+            self.window.events.loaded += self._accessory
 
     @staticmethod
     def _accessory():
+        import io
         import AppKit
+        from .icon import icon
+
         app = AppKit.NSApplication.sharedApplication()
         app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+        png = io.BytesIO()
+        icon(256).save(png, "PNG")
+        image = AppKit.NSImage.alloc().initWithData_(png.getvalue())
+        if image is not None:
+            app.setApplicationIconImage_(image)
+
+    def _on_webview_start(self):
+        if MAC:
+            from PyObjCTools import AppHelper
+            AppHelper.callAfter(self._accessory)
 
     def _on_close(self):
         if not self.quitting:
@@ -117,16 +208,100 @@ class App:
         self.state = state
         self.tray.update(state)
 
+    def _record_history(self, direction: str, payload: dict[str, str], peer_name: str):
+        kind = payload.get("type")
+        data = payload.get("data", "")
+        if kind not in ("text", "image") or not isinstance(data, str) or not data:
+            return
+        if kind == "text":
+            collapsed = " ".join(data.split())
+            summary = (collapsed[:76] + "…") if len(collapsed) > 76 else (collapsed or "(пробелы)")
+            meta = f"{len(data)} симв."
+            thumb = ""
+        else:
+            try:
+                raw = base64.b64decode(data, validate=True)
+                width, height, thumb = inspect_png_image(raw)
+                summary = f"Изображение {width}×{height}"
+                meta = f"{max(1, len(raw) // 1024)} КБ"
+            except Exception:
+                summary = "Изображение"
+                meta = f"{max(1, (len(data) * 3) // 4096)} КБ"
+                thumb = ""
+
+        with self._history_lock:
+            self._history_seq += 1
+            entry = {
+                "id": self._history_seq,
+                "time": datetime.now().strftime("%H:%M:%S"),
+                "direction": direction,
+                "kind": kind,
+                "peer": peer_name or "Устройство",
+                "summary": summary,
+                "meta": meta,
+                "thumb": thumb,
+                "payload": payload,
+                "size": len(data),
+            }
+            self._history.insert(0, entry)
+            del self._history[MAX_HISTORY_ITEMS:]
+            total = 0
+            trimmed = []
+            for item in self._history:
+                if total + item["size"] > MAX_HISTORY_BYTES and trimmed:
+                    break
+                total += item["size"]
+                trimmed.append(item)
+            self._history = trimmed
+
+    def history_snapshot(self) -> list[dict]:
+        with self._history_lock:
+            return [
+                {k: item[k] for k in ("id", "time", "direction", "kind", "peer", "summary", "meta", "thumb")}
+                for item in self._history
+            ]
+
+    def get_history_payload(self, item_id) -> dict[str, str] | None:
+        with self._history_lock:
+            for item in self._history:
+                if item["id"] == item_id:
+                    return item["payload"]
+        return None
+
+    def clear_history(self) -> None:
+        with self._history_lock:
+            self._history.clear()
+
+    async def _check_updates(self, notify: bool = True):
+        if not self.network.session or self.self_test:
+            return None
+        info = await check_latest_release(self.network.session)
+        self.update_info = info
+        if info and notify and info["tag"] != self._notified_update_tag:
+            self._notified_update_tag = info["tag"]
+            self.tray.notify(f"Доступна новая версия AirClip v{info['version']}. Откройте настройки для обновления.")
+        return info
+
+    async def _auto_update_loop(self):
+        await asyncio.sleep(4)
+        if not self.stopping.is_set():
+            await self._check_updates(notify=True)
+
     async def _run_network(self):
+        update_task = None
         try:
             if self.self_test:
                 await self.network.start("127.0.0.1", advertise=False)
             else:
                 await self.network.start()
+                update_task = asyncio.create_task(self._auto_update_loop())
         except Exception:
             log.exception("Failed to start network")
             self.state = dict(self.state, notice="Не удалось запустить сетевой сервер.")
         await self.stopping.wait()
+        if update_task:
+            update_task.cancel()
+            await asyncio.gather(update_task, return_exceptions=True)
         if self.transferring:
             self.transfer.cancel()
             await asyncio.gather(self.transfer, return_exceptions=True)
@@ -143,6 +318,15 @@ class App:
 
     def show(self):
         self.window.show()
+        if MAC:
+            from PyObjCTools import AppHelper
+
+            def _focus():
+                self._accessory()
+                import AppKit
+                AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+
+            AppHelper.callAfter(_focus)
 
     def hide(self):
         self.window.hide()
@@ -170,6 +354,8 @@ class App:
             if self.quitting:
                 return
             await asyncio.to_thread(self.desktop.copy, payload)
+            trusted = self.network.identity.trusted
+            self._record_history("in", payload, trusted.name if trusted else "Устройство")
             settings = self.config.settings
             if settings.sound:
                 try:
@@ -205,7 +391,7 @@ class App:
             self.thread.start()
             webview.settings["ALLOW_FILE_URLS"] = False
             webview.settings["SHOW_DEFAULT_MENUS"] = False
-            webview.start(gui="cocoa" if MAC else "edgechromium")
+            webview.start(self._on_webview_start, gui="cocoa" if MAC else "edgechromium")
         finally:
             self.quitting = True
             self.desktop.stop()

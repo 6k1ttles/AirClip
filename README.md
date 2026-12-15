@@ -42,14 +42,24 @@ Most cross-platform sharing tools force you to switch windows, pick a target dev
       No popup dialogs, no file-picker windows, and no background clipboard pollution. Press one global shortcut to fetch and paste immediately via native <code>SendInput</code> (Windows) or <code>CGEvent</code> (macOS).
     </td>
     <td width="50%" valign="top">
-      <h3>🖼️ Native Text & Image Sync</h3>
-      Transfers UTF-8 text and lossless PNG images seamlessly. Images are written directly as native clipboard objects (<code>CF_DIB</code> + <code>PNG</code> on Windows, <code>NSPasteboardTypePNG</code> + <code>TIFF</code> on macOS) so they paste straight into chats and editors.
+      <h3>🖼️ Native Text & Lossless Screenshots</h3>
+      Transfers UTF-8 text and lossless PNG images seamlessly. Reads native <code>NSPasteboard</code> / Windows PNG directly with sequence caching and <code>zlib</code> payload compression for minimal paste latency.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>🔒 Defense-in-Depth LAN Security</h3>
       Protected by <b>mTLS</b> (per-device P-256 certificates verified via a 12-digit code), <code>Authorization: Bearer &lt;PIN&gt;</code> verification (<code>401</code> on mismatch), and <b>AES-256-GCM</b> payload encryption via <b>HKDF-SHA256</b>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>📜 In-Memory Transfer Journal</h3>
+      View recent incoming & outgoing transfers with image thumbnails and one-click re-copy inside the Settings window. Stored strictly in RAM — cleared on exit or with one click.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🚀 Automatic Update Notifications</h3>
+      Checks GitHub Releases for newer versions and surfaces a native notification plus an in-app <b>Update</b> button to download and install the latest build.
     </td>
     <td width="50%" valign="top">
       <h3>🪶 Zero-Cloud & Minimal Footprint</h3>
@@ -142,6 +152,32 @@ Download the latest binaries built automatically via GitHub Actions from [**Rele
 | :--- | :--- | :--- |
 | **macOS** | `AirClip.dmg` | macOS 12+ · Grant Accessibility & Local Network permissions |
 | **Windows** | `AirClip.exe` | Windows 10/11 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) *(preinstalled on most systems)* |
+
+### Package Managers
+
+<details>
+<summary><b>macOS — Homebrew Cask</b></summary>
+
+```bash
+brew tap 6k1ttles/airclip https://github.com/6k1ttles/AirClip.git
+brew install --cask 6k1ttles/airclip/airclip
+```
+
+Manifest: [`Casks/airclip.rb`](Casks/airclip.rb)
+
+</details>
+
+<details>
+<summary><b>Windows — Winget Manifest</b></summary>
+
+Ready-to-validate manifests are located in [`packaging/winget/`](packaging/winget/), and each GitHub Release attaches an updated `6k1ttles.AirClip.installer.yaml` with the verified SHA-256 checksum (`checksums.txt`).
+
+```powershell
+# Install locally from the release manifest folder (with winget local manifest enabled)
+winget install --manifest packaging\winget
+```
+
+</details>
 
 ### Quick Start
 

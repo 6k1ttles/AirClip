@@ -2,6 +2,7 @@ import base64
 import ctypes
 import io
 import sys
+import threading
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -14,6 +15,9 @@ from airclip.network import TransferError
 
 
 class ClipboardHelperTest(unittest.TestCase):
+    def setUp(self):
+        clipboard.clear_clipboard_cache()
+
     def test_read_image_first(self):
         img = Image.new("RGB", (4, 4), (10, 20, 30))
         with patch.object(clipboard.ImageGrab, "grabclipboard", return_value=img), \
@@ -32,15 +36,32 @@ class ClipboardHelperTest(unittest.TestCase):
                 patch.object(clipboard.pyperclip, "paste", return_value=""):
             self.assertEqual(clipboard.read_clipboard(), {"type": "empty", "data": ""})
 
-    def test_png_conversions(self):
+    def test_sequence_cache_and_native_image_reader(self):
+        seq = [10]
+        reader = Mock(side_effect=[b"\x89PNG\r\n\x1a\nfake", b"\x89PNG\r\n\x1a\nsecond"])
+        first = clipboard.read_clipboard(sequence_fn=lambda: seq[0], image_reader=reader)
+        second = clipboard.read_clipboard(sequence_fn=lambda: seq[0], image_reader=reader)
+        self.assertEqual(first, second)
+        self.assertEqual(reader.call_count, 1)
+        seq[0] = 11
+        third = clipboard.read_clipboard(sequence_fn=lambda: seq[0], image_reader=reader)
+        self.assertNotEqual(first, third)
+        self.assertEqual(reader.call_count, 2)
+
+    def test_png_conversions_and_thumbnail(self):
         buf = io.BytesIO()
-        Image.new("RGBA", (6, 6), (255, 0, 0, 128)).save(buf, format="PNG")
+        Image.new("RGBA", (60, 30), (255, 0, 0, 128)).save(buf, format="PNG")
         png = buf.getvalue()
+        with Image.open(io.BytesIO(png)) as opened:
+            self.assertEqual(clipboard.image_to_png_bytes(opened), png)
         dib = clipboard.png_bytes_to_dib_bytes(png)
         self.assertFalse(dib.startswith(b"BM"))
         self.assertGreater(len(dib), 40)
         tiff = clipboard.png_bytes_to_tiff_bytes(png)
         self.assertTrue(tiff[:2] in (b"II", b"MM"))
+        w, h, thumb = clipboard.inspect_png_image(png)
+        self.assertEqual((w, h), (60, 30))
+        self.assertTrue(thumb.startswith("data:image/png;base64,"))
 
 
 @unittest.skipUnless(sys.platform == "win32", "Win32")
@@ -83,26 +104,51 @@ class NativeInputTest(unittest.TestCase):
 @unittest.skipUnless(sys.platform in ("win32", "darwin"), "desktop platforms")
 class PasteTest(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        from airclip.app import App
+        from airclip.app import App, Bridge
         self.app = App.__new__(App)
         self.app.config = SimpleNamespace(settings=Settings(pin="123456"))
         self.app.desktop = Mock()
         self.app.tray = Mock()
         self.app.quitting = False
-        self.app.network = SimpleNamespace(fetch=AsyncMock(return_value={"type": "text", "data": "тест"}))
+        self.app._history_lock = threading.Lock()
+        self.app._history = []
+        self.app._history_seq = 0
+        self.app.update_info = None
+        self.app.updating = False
+        self.app.warning = ""
+        self.app.state = {"local": {"name": "PC"}, "paired": None, "peers": [], "online": False, "latency": None, "notice": ""}
+        self.app.network = SimpleNamespace(
+            fetch=AsyncMock(return_value={"type": "text", "data": "тест"}),
+            identity=SimpleNamespace(trusted=SimpleNamespace(name="Mac")),
+        )
+        self.bridge = Bridge(self.app)
 
-    async def test_auto_paste(self):
+    async def test_auto_paste_and_history_journal(self):
         await self.app._receive(42, False)
         self.app.desktop.copy.assert_called_once_with({"type": "text", "data": "тест"})
         self.app.desktop.paste.assert_called_once_with(42, False)
         self.app.desktop.sound.assert_not_called()
+        history = self.app.history_snapshot()
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["direction"], "in")
+        self.assertEqual(history[0]["peer"], "Mac")
+        self.assertEqual(history[0]["summary"], "тест")
+        self.bridge.copy_history(history[0]["id"])
+        self.assertEqual(self.app.desktop.copy.call_count, 2)
+        self.bridge.clear_history()
+        self.assertEqual(self.app.history_snapshot(), [])
 
     async def test_auto_paste_image(self):
-        payload = {"type": "image", "data": "AAAA"}
+        buf = io.BytesIO()
+        Image.new("RGBA", (12, 8), (1, 2, 3, 255)).save(buf, format="PNG")
+        payload = {"type": "image", "data": base64.b64encode(buf.getvalue()).decode("ascii")}
         self.app.network.fetch.return_value = payload
         await self.app._receive(42, False)
         self.app.desktop.copy.assert_called_once_with(payload)
         self.app.desktop.paste.assert_called_once_with(42, False)
+        history = self.app.history_snapshot()
+        self.assertEqual(history[0]["summary"], "Изображение 12×8")
+        self.assertTrue(history[0]["thumb"].startswith("data:image/png;base64,"))
 
     async def test_copy_only_with_audio(self):
         self.app.config.settings = Settings(auto_paste=False, sound=True, pin="123456")

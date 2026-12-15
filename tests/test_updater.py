@@ -34,7 +34,15 @@ class UpdaterUnitTest(unittest.IsolatedAsyncioTestCase):
                 {"name": "AirClip.exe", "browser_download_url": "https://github.com/6k1ttles/AirClip/releases/download/v2.0.0/AirClip.exe"},
             ],
         }
-        async def latest_handler(_):
+        async def latest_handler(request):
+            if "gzip" in request.headers.get("Accept-Encoding", ""):
+                import gzip
+                import json
+                return web.Response(
+                    body=gzip.compress(json.dumps(payload).encode("utf-8")),
+                    content_type="application/json",
+                    headers={"Content-Encoding": "gzip"},
+                )
             return web.json_response(payload)
 
         app = web.Application()
@@ -46,7 +54,7 @@ class UpdaterUnitTest(unittest.IsolatedAsyncioTestCase):
         await site.start()
         port = runner.addresses[0][1]
 
-        async with aiohttp.ClientSession() as session:
+        async with aiohttp.ClientSession(auto_decompress=False) as session:
             with patch.object(updater, "LATEST_RELEASE_URL", f"http://127.0.0.1:{port}/latest"):
                 info = await updater.check_latest_release(session, current_version="1.1.0", mac=False)
                 self.assertIsNotNone(info)

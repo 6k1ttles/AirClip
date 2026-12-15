@@ -41,26 +41,31 @@ def select_asset(assets: list[dict], mac: bool = MAC) -> tuple[str, str]:
 
 
 async def check_latest_release(
-    session: aiohttp.ClientSession,
+    session: aiohttp.ClientSession | None = None,
     current_version: str = __version__,
     mac: bool = MAC,
 ) -> dict[str, str] | None:
     """Query GitHub Releases and return update metadata if a newer release exists."""
     headers = {
         "Accept": "application/vnd.github+json",
+        "Accept-Encoding": "identity",
         "User-Agent": f"AirClip/{current_version}",
     }
+    own_session = session is None
+    client = session or aiohttp.ClientSession(trust_env=True)
     try:
-        async with session.get(
+        async with client.get(
             LATEST_RELEASE_URL,
             headers=headers,
-            timeout=aiohttp.ClientTimeout(total=6.0, sock_connect=3.0),
+            timeout=aiohttp.ClientTimeout(total=8.0, sock_connect=4.0),
         ) as resp:
             if resp.status != 200:
-                return None
+                raise RuntimeError(f"GitHub API returned HTTP {resp.status}")
             data = await resp.json()
-    except Exception:
-        return None
+    finally:
+        if own_session:
+            await client.close()
+
     if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
         return None
     tag = str(data.get("tag_name") or "")
@@ -92,27 +97,38 @@ def _launch_windows_updater(new_exe: Path, target_exe: Path, pid: int) -> None:
     script = Path(tempfile.gettempdir()) / "airclip_update.cmd"
     content = (
         "@echo off\r\n"
+        "chcp 65001 >NUL\r\n"
         f":wait\r\n"
         f"tasklist /FI \"PID eq {pid}\" 2>NUL | find /I \"{pid}\" >NUL\r\n"
         "if not errorlevel 1 (\r\n"
         "  timeout /t 1 /nobreak >NUL\r\n"
         "  goto wait\r\n"
         ")\r\n"
-        f"move /y \"{new_exe}\" \"{target_exe}\" >NUL\r\n"
+        "for /L %%i in (1,1,10) do (\r\n"
+        f"  move /y \"{new_exe}\" \"{target_exe}\" >NUL 2>&1 && goto run\r\n"
+        "  timeout /t 1 /nobreak >NUL\r\n"
+        ")\r\n"
+        ":run\r\n"
         f"start \"\" \"{target_exe}\"\r\n"
-        f"del \"%~f0\"\r\n"
+        "del \"%~f0\"\r\n"
     )
     script.write_text(content, encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     subprocess.Popen(["cmd", "/c", str(script)], creationflags=flags, close_fds=True)
 
 
-async def _download_asset(session: aiohttp.ClientSession, url: str, dest: Path) -> None:
+async def _download_asset(
+    url: str,
+    dest: Path,
+    session: aiohttp.ClientSession | None = None,
+) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
     size = 0
+    own_session = session is None
+    client = session or aiohttp.ClientSession(trust_env=True)
     try:
-        async with session.get(
+        async with client.get(
             url,
             headers={"User-Agent": f"AirClip/{__version__}"},
             timeout=aiohttp.ClientTimeout(total=180.0, sock_connect=5.0),
@@ -130,10 +146,12 @@ async def _download_asset(session: aiohttp.ClientSession, url: str, dest: Path) 
         os.replace(part, dest)
     finally:
         part.unlink(missing_ok=True)
+        if own_session:
+            await client.close()
 
 
 async def download_and_apply_update(
-    session: aiohttp.ClientSession,
+    session: aiohttp.ClientSession | None,
     update: dict[str, str],
     quit_cb,
 ) -> tuple[bool, str]:
@@ -147,7 +165,7 @@ async def download_and_apply_update(
 
     if MAC:
         dmg_path = Path.home() / "Downloads" / f"AirClip-{version}.dmg"
-        await _download_asset(session, asset_url, dmg_path)
+        await _download_asset(asset_url, dmg_path, session=session)
         if dmg_path.stat().st_size < 100_000:
             raise ValueError("Загруженный образ повреждён.")
         app_bundle = _find_macos_app_bundle()
@@ -190,7 +208,7 @@ async def download_and_apply_update(
 
     exe_path = Path(sys.executable).resolve()
     new_exe = Path(tempfile.gettempdir()) / f"AirClip-{version}.exe"
-    await _download_asset(session, asset_url, new_exe)
+    await _download_asset(asset_url, new_exe, session=session)
     with new_exe.open("rb") as fh:
         if fh.read(2) != b"MZ":
             new_exe.unlink(missing_ok=True)

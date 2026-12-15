@@ -91,14 +91,14 @@ class Bridge:
 
     def check_updates(self):
         app = self._app
-        if not app.network.session:
-            return {"error": "Сеть ещё не готова."}
         try:
-            found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=8)
+            found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=10)
         except Exception:
-            return {"error": "Не удалось проверить обновления."}
+            return {"error": "Не удалось проверить обновления. Проверьте интернет."}
         res = self.state()
-        if not found:
+        if found:
+            res["notice_toast"] = f"Доступна новая версия v{found['version']}."
+        else:
             res["notice_toast"] = f"У вас актуальная версия v{__version__}."
         return res
 
@@ -111,7 +111,7 @@ class Bridge:
         app.updating = True
         try:
             restarted, note = asyncio.run_coroutine_threadsafe(
-                download_and_apply_update(app.network.session, app.update_info, app.quit),
+                download_and_apply_update(None, app.update_info, lambda: threading.Timer(0.2, app.quit).start()),
                 app.loop,
             ).result(timeout=185)
         except Exception as exc:
@@ -273,9 +273,9 @@ class App:
             self._history.clear()
 
     async def _check_updates(self, notify: bool = True):
-        if not self.network.session or self.self_test:
+        if self.self_test:
             return None
-        info = await check_latest_release(self.network.session)
+        info = await check_latest_release()
         self.update_info = info
         if info and notify and info["tag"] != self._notified_update_tag:
             self._notified_update_tag = info["tag"]
@@ -285,7 +285,10 @@ class App:
     async def _auto_update_loop(self):
         await asyncio.sleep(4)
         if not self.stopping.is_set():
-            await self._check_updates(notify=True)
+            try:
+                await self._check_updates(notify=True)
+            except Exception:
+                log.debug("Background update check skipped")
 
     async def _run_network(self):
         update_task = None

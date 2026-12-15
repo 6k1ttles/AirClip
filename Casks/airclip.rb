@@ -1,5 +1,5 @@
 cask "airclip" do
-  version "1.1.1"
+  version "1.1.2"
   sha256 :no_check
 
   url "https://github.com/6k1ttles/AirClip/releases/download/v#{version}/AirClip.dmg"

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>AirClip</title>
+  <style>/* CSS */</style>
+</head>
+<body>
+  <svg width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+      <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+      <symbol id="keyboard" viewBox="0 0 24 24">
+        <rect x="1.5" y="5" width="21" height="14" rx="3"/>
+        <path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.2 0h.1m3.1 0h.1m-13 3.2h.1m3.1 0h.1m3.1 0h.1m3.2 0h.1m3.1 0h.1M8 15.5h8"/>
+      </symbol>
+      <symbol id="pen" viewBox="0 0 24 24">
+        <path d="m14.5 5.5 4 4M4 20l4.6-.9L20 7.7a2.8 2.8 0 0 0-4-4L4.9 15.4 4 20Z"/>
+      </symbol>
+      <symbol id="cursor" viewBox="0 0 24 24">
+        <path d="m3.5 3.5 17 7.4-7.3 2.3-2.3 7.3-7.4-17Z"/>
+      </symbol>
+      <symbol id="power" viewBox="0 0 24 24">
+        <path d="M12 2.5V12m-5.8-6a8.6 8.6 0 1 0 11.6 0"/>
+      </symbol>
+      <symbol id="speaker" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v2"/><rect x="4" y="10" width="16" height="11" rx="2.5"/>
+      </symbol>
+      <symbol id="laptop" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="12" rx="1.8"/><path d="M1.5 19.5h21"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header>
+    <div class="pywebview-drag-region" id="drag">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="lg" x2="1" y2="1"><stop stop-color="#34c7ff"/><stop offset="1" stop-color="#4159eb"/></linearGradient></defs>
+        <rect width="64" height="64" rx="15" fill="url(#lg)"/>
+        <g fill="none" stroke="white" stroke-width="4" stroke-linecap="round">
+          <path d="M22 14h-1q-6 0-6 6v29q0 6 6 6h22q6 0 6-6V20q0-6-6-6h-1"/>
+          <rect x="23" y="8" width="18" height="9" rx="3.5"/>
+        </g>
+        <path fill="white" d="M34 23 23 37h8l-2 11 12-16h-8l3-9Z"/>
+      </svg>
+      <h1>AirClip</h1>
+    </div>
+    <button class="icon" id="close" aria-label="Скрыть окно" title="Скрыть окно (Esc)"><svg><use href="#x"/></svg></button>
+  </header>
+
+  <main id="settings">
+    <button id="connection" class="panel">
+      <svg id="art" viewBox="0 0 174 124" aria-hidden="true">
+        <defs>
+          <linearGradient id="case" x1="0" y1="0" x2="0.9" y2="1">
+            <stop stop-color="#c5eaff"/><stop offset=".24" stop-color="#749dff"/><stop offset=".64" stop-color="#465cb3"/><stop offset="1" stop-color="#86bdff"/>
+          </linearGradient>
+          <linearGradient id="screen" x2=".95" y2=".9">
+            <stop stop-color="#1849cb"/><stop offset=".38" stop-color="#317cff"/><stop offset=".64" stop-color="#142d87"/><stop offset="1" stop-color="#101c5d"/>
+          </linearGradient>
+          <linearGradient id="shine" x1=".7" y1="0" x2=".3" y2="1">
+            <stop stop-color="#8efaff"/><stop offset="1" stop-color="#396bff" stop-opacity=".05"/>
+          </linearGradient>
+          <linearGradient id="alum" x2=".1" y2="1">
+            <stop stop-color="#5a82df"/><stop offset="1" stop-color="#9fcbff"/>
+          </linearGradient>
+          <linearGradient id="tile" x2=".85" y2="1">
+            <stop stop-color="#88f3ff"/><stop offset=".37" stop-color="#3cbbff"/><stop offset=".84" stop-color="#3260ff"/><stop offset="1" stop-color="#3644cd"/>
+          </linearGradient>
+          <radialGradient id="glow"><stop stop-color="#508aff" stop-opacity=".45"/><stop offset="1" stop-color="#4870ff" stop-opacity="0"/></radialGradient>
+          <clipPath id="clip"><rect x="0" y="0" width="69" height="44" rx="2"/></clipPath>
+        </defs>
+        <ellipse cx="92" cy="68" rx="87" ry="64" fill="url(#glow)"/>
+        <g fill="none" stroke="#77aaff" stroke-width=".7" opacity=".21" transform="rotate(-20 89 67)">
+          <ellipse cx="89" cy="67" rx="78" ry="41"/><ellipse cx="89" cy="67" rx="92" ry="51"/>
+        </g>
+        <g fill="#89cfff"><circle cx="22" cy="42" r="1.4"/><circle cx="80" cy="17" r="1.2"/><circle cx="145" cy="86" r="1.7"/></g>
+        <path d="M48 20v8m-4-4h8m104 32v6m-3-3h6M101 103v6m-3-3h6" stroke="#90d5ff" stroke-width="1.3" stroke-linecap="round"/>
+        <!-- Hinged aluminium laptop, drawn in oblique projection. -->
+        <g transform="translate(40 43) rotate(-8)">
+          <g transform="skewX(-6)">
+            <rect x="-3" y="-3" width="76" height="51" rx="5" fill="#132868" stroke="url(#case)" stroke-width="2.1"/>
+            <g clip-path="url(#clip)">
+              <rect width="69" height="44" fill="url(#screen)"/>
+              <path d="M-5 36Q10 7 35 14T78 0L76 49H-5" fill="url(#shine)"/>
+              <path d="M-6 40Q38 27 37 15T55-8H80V60H-6Z" fill="#2344cf" opacity=".8"/>
+              <path d="M-4 49C33 12 48 52 73 0V50Z" fill="url(#shine)"/>
+              <path d="M5 48C30 24 57 56 74 7V50Z" fill="#192d87" opacity=".77"/>
+            </g>
+          </g>
+          <path d="M-9 47h76l15 11v2q0 2-4 2h-98q-4 0-4-3v-1Z" fill="url(#case)"/>
+          <path d="M-9 47h76l15 11q0 1-3 1H-22q-2 0-2-1Z" fill="url(#alum)" stroke="#bfeaff" stroke-width=".6"/>
+          <path d="M-6 48h69l7 6H-13Z" fill="#3758ac"/>
+          <path d="M-9 51h75M2 48l-4 6m14-6-3 6m12-6-2 6m12-6v6m10-6 1 6m9-6 2 6m7-6 3 6" stroke="#6995eb" stroke-width=".75"/>
+          <path d="M20 55h18l2 3H18Z" fill="#c4e7ff" opacity=".8"/>
+        </g>
+        <g class="float">
+          <g transform="translate(107 19) rotate(12 21 24)">
+            <rect x="1" y="3" width="40" height="47" rx="10" fill="#0c267b" opacity=".65"/>
+            <rect width="40" height="47" rx="10" fill="url(#tile)" stroke="url(#shine)" stroke-width="1.5"/>
+            <path d="M12 5H9a6 6 0 0 0-5 6" fill="none" stroke="#fff" stroke-opacity=".46" stroke-linecap="round"/>
+            <g fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 13h-2a3 3 0 0 0-3 3v18q0 3 3 3h14q3 0 3-3V16q0-3-3-3h-2"/>
+              <rect x="15" y="10" width="10" height="5" rx="2"/>
+              <path d="M15 22h10m-10 5h10m-10 5h6"/>
+            </g>
+          </g>
+        </g>
+        <path d="M129 72Q133 94 91 89" fill="none" stroke="#93e0ff" stroke-linecap="round" stroke-width="1.7" stroke-dasharray="2 5"/>
+        <path d="m96 85-6 4 5 5" fill="none" stroke="#b7f4ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="statusline"><i class="dot"></i><strong id="status">Поиск устройств…</strong></span>
+      <span id="detail">Откройте AirClip на втором компьютере в этой сети.</span>
+      <span class="link" id="manage">Устройства <svg><use href="#right"/></svg></span>
+    </button>
+
+    <div class="section-title">
+      <h2>Горячая клавиша</h2>
+      <button id="reset" class="link" hidden>Сбросить</button>
+    </div>
+    <button id="hotkey" class="panel" title="Изменить горячую клавишу" aria-label="Изменить горячую клавишу">
+      <svg class="setting-icon"><use href="#keyboard"/></svg>
+      <span id="keys"></span>
+      <svg id="pencil"><use href="#pen"/></svg>
+    </button>
+    <section class="options panel" aria-label="Параметры">
+      <label>
+        <svg class="setting-icon"><use href="#cursor"/></svg>
+        <span>Авто-вставка сразу в активное поле</span>
+        <input type="checkbox" role="switch" id="auto_paste" checked>
+      </label>
+      <label>
+        <svg class="setting-icon"><use href="#power"/></svg>
+        <span>Автозапуск при старте системы</span>
+        <input type="checkbox" role="switch" id="autostart">
+      </label>
+      <label>
+        <svg class="setting-icon"><use href="#speaker"/></svg>
+        <span>Звуковое подтверждение</span>
+        <input type="checkbox" role="switch" id="sound">
+      </label>
+    </section>
+
+    <div class="section-title">
+      <h2>Секретный PIN / Ключ сопряжения</h2>
+      <button id="pin-gen" class="link" type="button">Новый</button>
+    </div>
+    <div class="panel pin-box">
+      <svg class="setting-icon"><use href="#lock"/></svg>
+      <input type="text" id="pin" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Секретный PIN / Ключ сопряжения" placeholder="4–64 символа">
+      <button id="pin-save" class="pin-btn" type="button" hidden>Сохранить</button>
+    </div>
+  </main>
+
+  <main id="devices" hidden>
+    <div class="heading">
+      <button class="icon" id="to-settings" title="Назад" aria-label="Назад"><svg><use href="#back"/></svg></button>
+      <h2>Устройства</h2>
+    </div>
+    <div class="local panel">
+      <svg><use href="#laptop"/></svg>
+      <div><small>Этот компьютер</small><strong id="my-name"></strong></div>
+    </div>
+    <div id="nearby">
+      <h3>В локальной сети</h3>
+      <div id="list"></div>
+      <div class="empty" id="empty">
+        <div class="radar"><svg><use href="#laptop"/></svg></div>
+        <strong>Ищем устройства…</strong>
+        <p>Подключите оба компьютера к одной сети и запустите на них AirClip.</p>
+      </div>
+    </div>
+    <section id="pairing" hidden>
+      <h3>Сопряжение с <span id="peer-name"></span></h3>
+      <p>На другом компьютере выберите это устройство. Сверьте коды на двух экранах.</p>
+      <div class="code" id="code"></div>
+      <button class="action" id="confirm">Коды совпадают</button>
+      <button class="secondary" id="cancel">Отмена</button>
+    </section>
+    <section id="paired" hidden>
+      <h3>Связанное устройство</h3>
+      <div class="peer panel">
+        <svg><use href="#laptop"/></svg>
+        <div><strong id="their-name"></strong><small id="their-status"></small></div>
+        <i class="dot"></i>
+      </div>
+      <p id="explain"></p>
+      <button class="secondary" id="unpair">Отключить устройство</button>
+      <div id="confirm-forget" hidden>
+        <button class="secondary" id="keep">Отмена</button>
+        <button class="secondary danger" id="forget">Отключить</button>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span><svg><use href="#lock"/></svg>Шифрование TLS</span>
+    <span id="version"></span>
+  </footer>
+  <div id="message" role="status" hidden></div>
+  <script>/* JS */</script>
+</body>
+</html>

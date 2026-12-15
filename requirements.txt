@@ -1,0 +1,13 @@
+aiohttp>=3.13.4,<4
+zeroconf>=0.146,<1
+ifaddr>=0.2,<1
+cryptography>=46.0.5,<52
+pystray==0.19.5
+pywebview>=6.1,<7
+Pillow>=12,<13
+pyperclip>=1.11,<2
+pynput>=1.8.1,<2
+pyobjc-framework-Cocoa>=11; sys_platform == "darwin"
+pyobjc-framework-Quartz>=11; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices>=11; sys_platform == "darwin"
+pywin32>=308; sys_platform == "win32"

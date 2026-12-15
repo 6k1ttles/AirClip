@@ -1,37 +1,81 @@
 <div align="center">
 
+<img src="assets/icon.png" alt="AirClip Logo" width="96" height="96" />
+
 # AirClip
 
-**AirClip — Zero-cloud, instant Universal Clipboard between macOS and Windows. Hit a shortcut to pull and paste text or images directly into your focused field.**
+**AirClip — Zero-cloud, instant Universal Clipboard between macOS and Windows.**  
+*Hit a shortcut to pull and paste text or images directly into your focused field.*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/6k1ttles/AirClip?include_prereleases&label=Release)](https://github.com/6k1ttles/AirClip/releases)
-[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows-6c757d.svg)](#installation)
+<p>
+  <a href="https://github.com/6k1ttles/AirClip/releases"><img src="https://img.shields.io/github/v/release/6k1ttles/AirClip?include_prereleases&style=for-the-badge&logo=github&color=397ef4" alt="GitHub Release" /></a>
+  <a href="https://github.com/6k1ttles/AirClip/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/6k1ttles/AirClip/release.yml?style=for-the-badge&logo=githubactions&logoColor=white&label=Build" alt="Build Status" /></a>
+  <img src="https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows-555555?style=for-the-badge&logo=apple&logoColor=white" alt="Platforms: macOS & Windows" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2ea44f?style=for-the-badge" alt="License: MIT" /></a>
+</p>
 
-![AirClip Settings](docs/settings.png)
+<p>
+  <a href="#-why-airclip">Features</a> •
+  <a href="#-comparison">Comparison</a> •
+  <a href="#-how-it-works">Architecture</a> •
+  <a href="#-installation">Download</a> •
+  <a href="#-building-from-source">Build</a> •
+  <a href="#-troubleshooting">Troubleshooting</a>
+</p>
+
+<br />
+
+<img src="docs/settings.png" alt="AirClip Desktop Settings UI" width="380" />
 
 </div>
 
 ---
 
-## Why AirClip?
+## ✨ Why AirClip?
 
-Most cross-platform sharing tools force you to switch windows, pick a receiver, accept a prompt, and then manually copy/paste. **AirClip** works the other way around: copy text or an image on one computer, click into Discord, Telegram, Notion, a terminal, or any text field on the other computer, and press **`Ctrl+Alt+V`** (Windows) or **`Cmd+Option+V`** (macOS). AirClip pulls the remote clipboard on demand and pastes it straight into your active cursor.
+Most cross-platform sharing tools force you to switch windows, pick a target device, accept a transfer prompt, and then manually paste. **AirClip** flips the workflow: copy text or a screenshot on one computer, click inside Discord, Telegram, Notion, a terminal, or any input field on the other, and press **`Ctrl+Alt+V`** (Windows) or **`Cmd+Option+V`** (macOS). AirClip pulls the remote clipboard on demand and injects it straight into your active cursor.
 
-### Comparison
-
-| Feature | **AirClip** | LocalSend | KDE Connect | Apple Universal Clipboard |
-| --- | :---: | :---: | :---: | :---: |
-| **On-demand pull (no windows to open)** | ✅ | ❌ (manual send/accept UI) | ⚠️ (auto-sync / menu) | ⚠️ (background sync) |
-| **Direct paste into focused field** | ✅ (`SendInput` / `CGEvent`) | ❌ | ❌ | ❌ (manual `Cmd+V`) |
-| **Text + Native Images** | ✅ (UTF-8 + PNG / `CF_DIB` / `NSPasteboard`) | ✅ | ⚠️ (text reliable; images vary) | ✅ |
-| **macOS ↔ Windows** | ✅ | ✅ | ⚠️ (unofficial / heavy daemon) | ❌ (Apple-only) |
-| **Zero-cloud & Local LAN only** | ✅ | ✅ | ✅ | ❌ (requires iCloud + Bluetooth + Handoff) |
-| **mTLS + PIN Bearer + AES-256-GCM** | ✅ | TLS | TLS | Apple ID |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ On-Demand Pull & Auto-Paste</h3>
+      No popup dialogs, no file-picker windows, and no background clipboard pollution. Press one global shortcut to fetch and paste immediately via native <code>SendInput</code> (Windows) or <code>CGEvent</code> (macOS).
+    </td>
+    <td width="50%" valign="top">
+      <h3>🖼️ Native Text & Image Sync</h3>
+      Transfers UTF-8 text and lossless PNG images seamlessly. Images are written directly as native clipboard objects (<code>CF_DIB</code> + <code>PNG</code> on Windows, <code>NSPasteboardTypePNG</code> + <code>TIFF</code> on macOS) so they paste straight into chats and editors.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔒 Defense-in-Depth LAN Security</h3>
+      Protected by <b>mTLS</b> (per-device P-256 certificates verified via a 12-digit code), <code>Authorization: Bearer &lt;PIN&gt;</code> verification (<code>401</code> on mismatch), and <b>AES-256-GCM</b> payload encryption via <b>HKDF-SHA256</b>.
+    </td>
+    <td width="50%" valign="top">
+      <h3>🪶 Zero-Cloud & Minimal Footprint</h3>
+      100% local LAN over mDNS (<code>_airclip._tcp.local.</code>). No accounts, no cloud servers, and zero clipboard history stored on disk. Runs quietly in the Windows tray or macOS menu bar.
+    </td>
+  </tr>
+</table>
 
 ---
 
-## How It Works
+## 📊 Comparison
+
+| Capability | **AirClip** | LocalSend | KDE Connect | Apple Universal Clipboard |
+| :--- | :---: | :---: | :---: | :---: |
+| **On-demand pull (zero windows to open)** | ✅ | ❌ *(manual send/accept UI)* | ⚠️ *(auto-sync / menu)* | ⚠️ *(background sync)* |
+| **Direct paste into focused field** | ✅ *(`SendInput` / `CGEvent`)* | ❌ | ❌ | ❌ *(manual `Cmd+V`)* |
+| **Text + Native Images** | ✅ *(UTF-8 + PNG / `CF_DIB` / `NSPasteboard`)* | ✅ | ⚠️ *(images inconsistent)* | ✅ |
+| **macOS ↔ Windows** | ✅ | ✅ | ⚠️ *(unofficial / heavy)* | ❌ *(Apple ecosystem only)* |
+| **Zero-cloud & Local LAN only** | ✅ | ✅ | ✅ | ❌ *(iCloud + Bluetooth + Handoff)* |
+| **Auth & Encryption** | ✅ *(mTLS + Bearer PIN + AES-256-GCM)* | TLS | TLS | Apple ID |
+
+---
+
+## 🧭 How It Works
+
+### Data & Keystroke Flow
 
 ```text
 +--------------------+         1. mDNS Discovery (_airclip._tcp.local.)         +--------------------+
@@ -55,41 +99,68 @@ Most cross-platform sharing tools force you to switch windows, pick a receiver, 
           v                                                                                 v
 ```
 
+### Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Sender (macOS / Windows)
+    participant N as LAN (mDNS + mTLS)
+    participant R as Receiver (Windows / macOS)
+
+    S-->>N: Advertise _airclip._tcp.local.
+    R-->>N: Discover & verify 12-digit peer code
+    Note over R: User presses Ctrl+Alt+V / Cmd+Option+V
+    R->>S: GET /clipboard (mTLS + Authorization: Bearer <PIN>)
+    alt Invalid or missing PIN
+        S-->>R: 401 Unauthorized
+    else Valid mTLS + PIN
+        S->>S: Read Image (PIL ImageGrab) or Text (pyperclip)
+        S->>S: Encrypt JSON with AES-256-GCM (HKDF-SHA256)
+        S-->>R: 200 OK (Encrypted binary envelope)
+        R->>R: Decrypt & write native clipboard (CF_DIB/PNG or NSPasteboard)
+        R->>R: Inject Ctrl+V / Cmd+V into focused field
+    end
+```
+
+<details>
+<summary><b>🔐 Cryptographic & Protocol Details</b></summary>
+
+1. **Identity & Mutual TLS (`identity.py`):** Each installation generates an ECDSA `SECP256R1` self-signed certificate on first launch. Pairing requires mutual verification of a deterministic 12-digit SHA-256 pairing code. Every HTTP request re-verifies the peer's TLS client certificate.
+2. **Bearer PIN Gate (`config.py`, `network.py`):** On first run, a random 6-digit PIN is generated via `secrets.randbelow` (customizable from 4 to 64 chars in Settings). Every `GET /clipboard` request must present `Authorization: Bearer <PIN>`, checked in constant time via `hmac.compare_digest`.
+3. **AES-256-GCM Payload Encryption (`crypto.py`):** Clipboard JSON payloads (`{"type": "text" | "image" | "empty", "data": "..."}`) are encrypted with a fresh 16-byte random salt, 12-byte random nonce, `HKDF-SHA256` key derivation from the shared PIN, and `AESGCM` authenticated encryption.
+
+</details>
+
 ---
 
-## Key Features
+## 📦 Installation
 
-- **Text & Images Out of the Box:** Copies plain UTF-8 text and screenshots/images seamlessly. Images are transferred losslessly as PNG and written natively (`CF_DIB` + `PNG` on Windows; `NSPasteboardTypePNG` + `NSPasteboardTypeTIFF` on macOS) so they paste directly into Discord, Telegram, Slack, Notion, browsers, and editors.
-- **Zero-History Privacy:** Nothing is ever uploaded to the cloud or logged. Clipboard contents are read *only* at the exact moment you press the pull shortcut.
-- **Defense-in-Depth LAN Security:**
-  - **Mutual TLS (mTLS):** Each machine generates a local P-256 certificate and verifies a 12-digit pairing code before trusting a peer.
-  - **Secret PIN / Pairing Key:** Every `/clipboard` request requires `Authorization: Bearer <PIN>` (verified in constant time; mismatches return `401 Unauthorized`). A random 6-digit PIN is generated on first launch and can be customized in settings.
-  - **AES-256-GCM Payload Encryption:** Clipboard JSON payloads are encrypted end-to-end with AES-256-GCM using a per-response random salt and HKDF-SHA256 key derivation from the shared PIN.
-- **Lightweight Background Daemon:** Runs quietly in the Windows system tray or macOS menu bar (`LSUIElement`), with optional launch-at-login and confirmation sound.
+Download the latest binaries built automatically via GitHub Actions from [**Releases**](https://github.com/6k1ttles/AirClip/releases):
 
----
+| Platform | Package | Requirements |
+| :--- | :--- | :--- |
+| **macOS** | `AirClip.dmg` | macOS 12+ · Grant Accessibility & Local Network permissions |
+| **Windows** | `AirClip.exe` | Windows 10/11 · [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) *(preinstalled on most systems)* |
 
-## Installation
+### Quick Start
 
-Download the latest prebuilt release from the [**Releases**](../../releases) page:
+1. **Launch** AirClip on both your Mac and Windows PC on the same local network (Wi-Fi or Ethernet).
+2. **Pair devices:** Open **Devices** in both apps, select the peer, confirm the **12-digit code** matches on both screens, and approve.
+3. **Match your PIN:** Copy the **Secret PIN / Pairing Key** shown in Settings so both computers share the same PIN.
+4. **Paste anywhere:** Copy any text or screenshot on one device, focus an input field on the other, and hit **`Ctrl+Alt+V`** (Windows) or **`Cmd+Option+V`** (macOS).
 
-- **macOS:** Open `AirClip.dmg`, drag **AirClip.app** into **Applications**, and launch it.
-- **Windows:** Run **`AirClip.exe`** (requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), preinstalled on Windows 10/11).
-
-### Quick Setup
-
-1. Launch AirClip on both your Mac and Windows PC on the same local network (Wi-Fi or Ethernet).
-2. Open **Devices** in both apps, select the other computer, verify the **12-digit pairing code** matches on both screens, and click confirm.
-3. Make sure the **Secret PIN / Pairing Key** in the main settings window matches on both computers.
-4. Copy any text or screenshot on one machine, focus a text/chat field on the other, and press **`Ctrl+Alt+V`** (Windows) or **`Cmd+Option+V`** (macOS).
+> [!TIP]
+> You can disable **Auto-paste** in Settings if you prefer AirClip to only update your local clipboard without simulating `Ctrl+V` / `Cmd+V`.
 
 ---
 
-## Building from Source
+## 🛠️ Building from Source
 
 Requires **Python 3.11–3.14**.
 
-### Windows (PowerShell)
+<details>
+<summary><b>Windows (PowerShell)</b></summary>
 
 ```powershell
 py -m venv .venv
@@ -97,9 +168,12 @@ py -m venv .venv
 .\.venv\Scripts\python.exe build.py
 ```
 
-Output: `dist\AirClip.exe`
+The standalone executable is output to `dist\AirClip.exe`.
 
-### macOS (Terminal)
+</details>
+
+<details>
+<summary><b>macOS (Terminal)</b></summary>
 
 ```bash
 python3 -m venv .venv
@@ -107,45 +181,59 @@ python3 -m venv .venv
 .venv/bin/python build.py
 ```
 
-Output: `dist/AirClip.app`
+The app bundle is output to `dist/AirClip.app`.
 
-### Running Tests
+</details>
+
+<details>
+<summary><b>Running Unit Tests</b></summary>
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
+To also run the opt-in loopback mDNS integration test:
+
+```bash
+AIRCLIP_TEST_MDNS=1 python -m unittest discover -s tests -v
+```
+
+</details>
+
 ---
 
-## Troubleshooting
+## 🩺 Troubleshooting
 
-### macOS: Global shortcut or auto-paste does not work (Accessibility Permissions)
+### macOS: Shortcut or auto-paste does not work (Accessibility Permissions)
 
-macOS blocks global hotkeys and synthetic `Cmd+V` keystrokes until **Accessibility** (and **Input Monitoring**, if prompted) permissions are granted:
+> [!IMPORTANT]
+> macOS blocks global hotkey interception and synthetic `Cmd+V` keystrokes until **Accessibility** permission is granted to `AirClip.app`.
 
-1. Move `AirClip.app` to `/Applications` and launch it once.
+1. Move `AirClip.app` to **`/Applications`** and open it once.
 2. Open **System Settings → Privacy & Security → Accessibility**.
-3. Click **`+`**, select **`/Applications/AirClip.app`**, and enable the toggle.
-4. If prompted, also allow **Local Network** access and **Input Monitoring** under **Privacy & Security**.
-5. Quit AirClip completely from the menu bar icon and reopen it.
+3. Click **`+`**, add **`/Applications/AirClip.app`**, and enable its toggle.
+4. If prompted, also allow **Local Network** and **Input Monitoring** under **Privacy & Security**.
+5. Quit AirClip completely from the menu bar icon and launch it again.
 
-> **Note:** When updating or replacing an unsigned build of `AirClip.app`, macOS may invalidate the previous signature entry. Remove the old `AirClip` entry from **Accessibility** (`-`) and re-add the new bundle (`+`).
+> [!NOTE]
+> When replacing an unsigned build of `AirClip.app`, macOS may invalidate the previous TCC entry. Remove the old `AirClip` item (`-`) in **Accessibility** and re-add the new bundle (`+`).
 
-### Devices cannot discover each other
+### Devices do not appear in Nearby list
 
-- Ensure both devices are on the same subnet and not isolated by **Guest Wi-Fi**, **AP Client Isolation**, or a strict **VPN**.
-- AirClip uses mDNS (`_airclip._tcp.local.` over UDP port `5353`) and an ephemeral local HTTPS port. Allow AirClip through Windows Defender Firewall on **Private networks**.
+- Confirm both computers are on the same subnet and not isolated by **Guest Wi-Fi**, **AP Client Isolation**, or a strict **VPN**.
+- AirClip uses mDNS (`_airclip._tcp.local.` over UDP `5353`) and a random local HTTPS port. Allow AirClip through **Windows Defender Firewall** on Private networks.
 
 ### `401 Unauthorized` or decryption error
 
-- Verify that the **Secret PIN / Pairing Key** in the Settings window is identical on both devices.
+- Make sure the **Secret PIN / Pairing Key** in Settings is identical on both machines.
 
 ### Pasting into elevated windows on Windows
 
-- Windows UIPI blocks `SendInput` from standard-privilege apps into Administrator windows (e.g., an elevated Terminal or Task Manager). AirClip still copies the payload to your clipboard so you can paste manually with `Ctrl+V`.
+> [!WARNING]
+> Windows UIPI prevents standard-privilege apps from injecting `SendInput` keystrokes into Administrator windows (such as an elevated Terminal or Task Manager). AirClip still copies the text or image into your clipboard so you can paste manually with `Ctrl+V`.
 
 ---
 
-## License
+## 📄 License
 
-Released under the [MIT License](LICENSE).
+Distributed under the [MIT License](LICENSE).

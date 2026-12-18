@@ -36,19 +36,20 @@ class UpdaterUnitTest(unittest.IsolatedAsyncioTestCase):
                 self.assertIsNone(updater._github_ssl_context(mac=False))
 
     def test_clean_env_for_relaunch_strips_pyinstaller_vars(self):
-        fake_mei = r"C:\Temp\_MEI12345"
-        fake_env = {
-            "_MEIPASS2": fake_mei,
-            "_PYI_APPLICATION_HOME_DIR": fake_mei,
-            "PATH": os.pathsep.join([fake_mei, r"C:\Windows\System32"]),
-            "SYSTEMROOT": r"C:\Windows",
-        }
-        with patch.dict(os.environ, fake_env, clear=True), patch.object(sys, "_MEIPASS", fake_mei, create=True):
-            cleaned = updater._clean_env_for_relaunch()
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_mei = str(Path(tmp) / "_MEI12345")
+            keep_dir = str(Path(tmp) / "bin")
+            fake_env = {
+                "_MEIPASS2": fake_mei,
+                "_PYI_APPLICATION_HOME_DIR": fake_mei,
+                "PATH": os.pathsep.join([fake_mei, keep_dir]),
+            }
+            with patch.dict(os.environ, fake_env, clear=True), patch.object(sys, "_MEIPASS", fake_mei, create=True):
+                cleaned = updater._clean_env_for_relaunch()
         self.assertNotIn("_MEIPASS2", cleaned)
         self.assertNotIn("_PYI_APPLICATION_HOME_DIR", cleaned)
         self.assertEqual(cleaned["PYINSTALLER_RESET_ENVIRONMENT"], "1")
-        self.assertEqual(cleaned["PATH"], r"C:\Windows\System32")
+        self.assertEqual(cleaned["PATH"], keep_dir)
 
     def test_parse_version_and_select_asset(self):
         self.assertEqual(updater.parse_version("v1.2.3"), (1, 2, 3))

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.1.2)"
+        description: "Release tag (e.g. v1.1.3)"
         required: false
-        default: "v1.1.2"
+        default: "v1.1.3"
 
 permissions:
   contents: write
@@ -84,8 +84,10 @@ jobs:
             --icon=assets/icon.ico `
             --add-data "airclip/ui;airclip/ui" `
             --collect-data webview `
+            --collect-data certifi `
             --collect-submodules zeroconf `
             --collect-submodules cryptography `
+            --hidden-import certifi `
             --hidden-import pystray `
             --hidden-import pystray._win32 `
             --hidden-import webview `

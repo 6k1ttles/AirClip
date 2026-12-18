@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 PackageIdentifier: 6k1ttles.AirClip
-PackageVersion: 1.1.2
+PackageVersion: 1.1.3
 PackageLocale: en-US
 Publisher: 6k1ttles
 PublisherUrl: https://github.com/6k1ttles

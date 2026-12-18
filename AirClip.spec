@@ -5,10 +5,13 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 mac = sys.platform == "darwin"
 assets = [("airclip/ui", "airclip/ui")] + collect_data_files("webview", subdir="js")
+if importlib.util.find_spec("certifi"):
+    assets += collect_data_files("certifi")
 hidden = (
     collect_submodules("zeroconf")
     + collect_submodules("cryptography")
     + [
+        "certifi",
         "pystray",
         "webview",
         "PIL",
@@ -96,8 +99,8 @@ if mac:
             "CFBundleName": "AirClip",
             "CFBundleDisplayName": "AirClip",
             "CFBundleGetInfoString": "AirClip — Zero-cloud Universal Clipboard",
-            "CFBundleShortVersionString": "1.1.2",
-            "CFBundleVersion": "4",
+            "CFBundleShortVersionString": "1.1.3",
+            "CFBundleVersion": "5",
             "LSUIElement": True,
             "NSHighResolutionCapable": True,
             "NSLocalNetworkUsageDescription": "AirClip ищет второй компьютер в локальной сети для обмена текстом и изображениями.",

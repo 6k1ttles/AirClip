@@ -50,6 +50,7 @@ class Bridge:
             version=__version__,
             default_hotkey=DEFAULT_HOTKEY,
             warning=app.warning,
+            accessibility_missing=app.accessibility_missing,
             history=app.history_snapshot(),
             update=app.update_info,
             updating=app.updating,
@@ -67,10 +68,28 @@ class Bridge:
             return {"error": "Не удалось сохранить настройку. Проверьте права доступа."}
         return self.state()
 
-    def pair(self, uid, code):
+    def pair(self, uid, code, pin=None):
         if not isinstance(uid, str) or not isinstance(code, str):
             return {"error": "Выберите устройство."}
-        return self._network_action(self._app.network.pair(uid, code))
+        app = self._app
+        if isinstance(pin, str) and pin.strip() != app.config.settings.pin:
+            try:
+                app.config.change("pin", pin, app.desktop.bind)
+            except ValueError as exc:
+                return {"error": str(exc)}
+            except OSError:
+                return {"error": "Не удалось сохранить PIN. Проверьте права доступа."}
+        return self._network_action(app.network.pair(uid, code))
+
+    def copy_pin(self, value=None):
+        pin = value.strip() if isinstance(value, str) and value.strip() else self._app.config.settings.pin
+        try:
+            self._app.desktop.copy({"type": "text", "data": pin})
+        except Exception:
+            return {"error": "Не удалось скопировать PIN."}
+        res = self.state()
+        res["notice_toast"] = "PIN скопирован в буфер"
+        return res
 
     def forget(self):
         return self._network_action(self._app.network.forget())
@@ -94,6 +113,7 @@ class Bridge:
         try:
             found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=10)
         except Exception:
+            log.warning("Manual update check failed", exc_info=True)
             return {"error": "Не удалось проверить обновления. Проверьте интернет."}
         res = self.state()
         if found:
@@ -115,6 +135,7 @@ class Bridge:
                 app.loop,
             ).result(timeout=185)
         except Exception as exc:
+            log.warning("Update download/install failed", exc_info=True)
             return {"error": str(exc) or "Не удалось загрузить обновление."}
         finally:
             if not app.quitting:
@@ -134,6 +155,18 @@ class Bridge:
             return {"error": "Не удалось изменить подключение."}
         return self.state()
 
+    def open_accessibility(self):
+        try:
+            self._app.desktop.open_accessibility_settings()
+        except Exception:
+            log.warning("Failed to open Accessibility settings", exc_info=True)
+            return {"error": "Не удалось открыть системные настройки macOS."}
+        return self.state()
+
+    def recheck_accessibility(self):
+        self._app.refresh_accessibility()
+        return self.state()
+
     def hide(self):
         self._app.hide()
 
@@ -143,6 +176,8 @@ class App:
         self.self_test = self_test
         self.config = Config(directory)
         self.warning = ""
+        self.accessibility_missing = False
+        self._access_stop = threading.Event()
         self.quitting = False
         self.transferring = False
         self.updating = False
@@ -169,7 +204,7 @@ class App:
         self.tray = Tray(self.manual, self.show, self.quit)
         self.window = webview.create_window(
             "AirClip", html=settings_html(), js_api=self.bridge,
-            width=400, height=620, min_size=(400, 620), resizable=False,
+            width=400, height=630, min_size=(400, 630), resizable=False,
             frameless=True, easy_drag=False, shadow=True, hidden=background,
             background_color="#10131C", zoomable=False, text_select=False,
         )
@@ -288,7 +323,7 @@ class App:
             try:
                 await self._check_updates(notify=True)
             except Exception:
-                log.debug("Background update check skipped")
+                log.warning("Background update check failed", exc_info=True)
 
     async def _run_network(self):
         update_task = None
@@ -382,6 +417,31 @@ class App:
         finally:
             self.transferring = False
 
+    def refresh_accessibility(self) -> bool:
+        if not MAC or self.self_test or not hasattr(self, "desktop"):
+            self.accessibility_missing = False
+            return False
+        granted = self.desktop.accessibility_granted()
+        if granted:
+            if self.warning:
+                try:
+                    self.desktop.bind(self.config.settings.hotkey)
+                except (ValueError, OSError) as exc:
+                    self.warning = str(exc)
+                else:
+                    self.warning = ""
+            self.accessibility_missing = False
+        else:
+            self.accessibility_missing = True
+        return self.accessibility_missing
+
+    def _startup_accessibility_checks(self):
+        for _ in range(2):
+            if self._access_stop.wait(1.5) or self.quitting:
+                return
+            if not self.refresh_accessibility():
+                return
+
     def run(self):
         self.desktop = Desktop(self.trigger)
         try:
@@ -390,6 +450,12 @@ class App:
                     self.desktop.bind(self.config.settings.hotkey)
                 except (ValueError, OSError) as exc:
                     self.warning = str(exc)
+                if self.refresh_accessibility():
+                    threading.Thread(
+                        target=self._startup_accessibility_checks,
+                        daemon=True,
+                        name="AirClip Accessibility",
+                    ).start()
             self.tray.start()
             self.thread.start()
             webview.settings["ALLOW_FILE_URLS"] = False
@@ -397,6 +463,7 @@ class App:
             webview.start(self._on_webview_start, gui="cocoa" if MAC else "edgechromium")
         finally:
             self.quitting = True
+            self._access_stop.set()
             self.desktop.stop()
             self.tray.stop()
             if self.thread.is_alive():

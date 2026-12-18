@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+import ssl
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import aiohttp
@@ -10,6 +14,25 @@ from airclip import updater
 
 
 class UpdaterUnitTest(unittest.IsolatedAsyncioTestCase):
+    def test_ssl_context_prefers_certifi_and_macos_bundle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pem = Path(tmp) / "cacert.pem"
+            pem.write_text("", encoding="utf-8")
+            fake_certifi = SimpleNamespace(where=lambda: str(pem))
+            with patch.object(updater, "certifi", fake_certifi), \
+                    patch("airclip.updater.ssl.create_default_context", return_value="CTX") as create_ctx:
+                self.assertEqual(updater._github_ssl_context(mac=True), "CTX")
+                create_ctx.assert_called_once_with(cafile=str(pem))
+
+            with patch.object(updater, "certifi", None), \
+                    patch.object(Path, "is_file", return_value=True), \
+                    patch("airclip.updater.ssl.create_default_context", return_value="SYS") as create_ctx:
+                self.assertEqual(updater._github_ssl_context(mac=True), "SYS")
+                create_ctx.assert_called_once_with(cafile="/etc/ssl/cert.pem")
+
+            with patch.object(updater, "certifi", None):
+                self.assertIsNone(updater._github_ssl_context(mac=False))
+
     def test_parse_version_and_select_asset(self):
         self.assertEqual(updater.parse_version("v1.2.3"), (1, 2, 3))
         self.assertEqual(updater.parse_version("1.10.0-beta.1"), (1, 10, 0))

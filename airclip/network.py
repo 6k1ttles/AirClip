@@ -178,7 +178,7 @@ class Network:
     async def _get(self, url: str, tls, limit: int, headers=None, timeout=None) -> bytes:
         async with self.session.get(url, ssl=tls, headers=headers, timeout=timeout, allow_redirects=False) as response:
             if response.status == 401:
-                raise TransferError("Неверный PIN-код. Проверьте ключ сопряжения на обоих устройствах.")
+                raise TransferError("PIN-коды не совпадают. Задайте одинаковый PIN на обоих устройствах.")
             if response.status == 403:
                 raise TransferError("Доступ запрещён. Проверьте сопряжение устройств.")
             if response.status == 413:
@@ -296,7 +296,7 @@ class Network:
         try:
             plaintext = decrypt_payload(raw, pin)
         except ValueError as exc:
-            raise TransferError("Не удалось расшифровать данные. Проверьте PIN-код.") from exc
+            raise TransferError("PIN-коды не совпадают. Задайте одинаковый PIN на обоих устройствах.") from exc
         try:
             payload = json.loads(plaintext.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError) as exc:

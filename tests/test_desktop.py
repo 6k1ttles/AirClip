@@ -118,6 +118,8 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         self.app.update_info = None
         self.app.updating = False
         self.app.warning = ""
+        self.app.accessibility_missing = False
+        self.app._access_stop = threading.Event()
         self.app.state = {"local": {"name": "PC"}, "paired": None, "peers": [], "online": False, "latency": None, "notice": ""}
         self.app.network = SimpleNamespace(
             fetch=AsyncMock(return_value={"type": "text", "data": "тест"}),
@@ -165,6 +167,40 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         ids = re.findall(r'id="([^"]+)"', html)
         dups = [k for k, v in Counter(ids).items() if v > 1]
         self.assertEqual(dups, [])
+
+    def test_macos_accessibility_state_and_auto_rebind(self):
+        import airclip.app as app_mod
+        self.app.self_test = False
+        self.app.warning = "Разрешите универсальный доступ"
+        self.app.desktop.accessibility_granted.return_value = False
+        with patch.object(app_mod, "MAC", True):
+            self.app.refresh_accessibility()
+            st = self.bridge.state()
+            self.assertTrue(st["accessibility_missing"])
+            # state() must not poll AXIsProcessTrusted repeatedly.
+            self.assertEqual(self.app.desktop.accessibility_granted.call_count, 1)
+            self.bridge.open_accessibility()
+            self.app.desktop.open_accessibility_settings.assert_called_once()
+
+            self.app.desktop.accessibility_granted.return_value = True
+            st2 = self.bridge.recheck_accessibility()
+            self.assertFalse(st2["accessibility_missing"])
+            self.app.desktop.bind.assert_called_once_with(self.app.config.settings.hotkey)
+            self.assertEqual(self.app.warning, "")
+
+    def test_pair_with_pin_and_copy_pin(self):
+        self.app.config = SimpleNamespace(settings=Settings(pin="111111"), change=Mock())
+        with patch.object(self.bridge, "_network_action", return_value={"ok": True}) as net_act:
+            self.app.network.pair = Mock(return_value="coro")
+            res = self.bridge.pair("uid1", "1234 5678 9012", "654321")
+            self.assertEqual(res, {"ok": True})
+            self.app.config.change.assert_called_once_with("pin", "654321", self.app.desktop.bind)
+            self.app.network.pair.assert_called_once_with("uid1", "1234 5678 9012")
+            net_act.assert_called_once_with("coro")
+
+        copy_res = self.bridge.copy_pin("654321")
+        self.app.desktop.copy.assert_called_with({"type": "text", "data": "654321"})
+        self.assertEqual(copy_res["notice_toast"], "PIN скопирован в буфер")
 
     async def test_no_overwrite_on_failure(self):
         self.app.network.fetch.side_effect = TransferError("Нет подключения")

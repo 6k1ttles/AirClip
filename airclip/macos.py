@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import io
 import os
+import subprocess
 
 import AppKit
 import objc
@@ -15,6 +16,8 @@ from pynput import keyboard
 from PyObjCTools import AppHelper
 
 from .clipboard import image_to_png_bytes, png_bytes_to_tiff_bytes, read_clipboard
+
+ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 
 # ANSI positions, just like KeyboardEvent.code in the shortcut editor. Using
 # characters would break the shortcut in Cyrillic layouts and with Option held.
@@ -93,6 +96,19 @@ class Desktop:
     def stop(self):
         if self.listener:
             self.listener.stop()
+
+    @staticmethod
+    def accessibility_granted() -> bool:
+        return bool(AXIsProcessTrusted())
+
+    @staticmethod
+    def open_accessibility_settings() -> None:
+        try:
+            from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+        except Exception:
+            pass
+        subprocess.Popen(["open", ACCESSIBILITY_URL])
 
     @staticmethod
     def menu_target():

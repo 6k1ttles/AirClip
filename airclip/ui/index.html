@@ -154,6 +154,13 @@
       <span id="keys"></span>
       <svg id="pencil"><use href="#pen"/></svg>
     </button>
+    <div id="access-banner" class="panel access-banner" hidden>
+      <div class="access-text">
+        <strong>Нужен Универсальный доступ</strong>
+        <small>Разрешите доступ для работы горячей клавиши и вставки на macOS.</small>
+      </div>
+      <button id="open-accessibility" class="pin-btn access-btn" type="button">Перейти в настройки</button>
+    </div>
     <section class="options panel" aria-label="Параметры">
       <label>
         <svg class="setting-icon"><use href="#cursor"/></svg>
@@ -179,8 +186,10 @@
     <div class="panel pin-box">
       <svg class="setting-icon"><use href="#lock"/></svg>
       <input type="text" id="pin" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Секретный PIN / Ключ сопряжения" placeholder="4–64 символа">
+      <button id="pin-copy" class="icon pin-copy" type="button" title="Скопировать PIN" aria-label="Скопировать PIN"><svg><use href="#copy"/></svg></button>
       <button id="pin-save" class="pin-btn" type="button" hidden>Сохранить</button>
     </div>
+    <small class="pin-hint">Должен быть одинаковым на обоих компьютерах — защищает буфер в общем Wi-Fi.</small>
   </main>
 
   <main id="history" hidden>
@@ -216,8 +225,19 @@
     </div>
     <section id="pairing" hidden>
       <h3>Сопряжение с <span id="peer-name"></span></h3>
-      <p>На другом компьютере выберите это устройство. Сверьте коды на двух экранах.</p>
+      <p>1. Сверьте 12 цифр на двух экранах. 2. Задайте одинаковый PIN на обоих ПК.</p>
       <div class="code" id="code"></div>
+      <div class="pin-pair">
+        <div class="section-title">
+          <h2>Общий PIN доступа</h2>
+          <small>Одинаковый на обоих ПК</small>
+        </div>
+        <div class="panel pin-box">
+          <svg class="setting-icon"><use href="#lock"/></svg>
+          <input type="text" id="pair-pin" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Общий PIN доступа" placeholder="4–64 символа">
+          <button id="pair-pin-copy" class="icon pin-copy" type="button" title="Скопировать PIN" aria-label="Скопировать PIN"><svg><use href="#copy"/></svg></button>
+        </div>
+      </div>
       <button class="action" id="confirm">Коды совпадают</button>
       <button class="secondary" id="cancel">Отмена</button>
     </section>
@@ -229,6 +249,18 @@
         <i class="dot"></i>
       </div>
       <p id="explain"></p>
+      <div class="pin-pair">
+        <div class="section-title">
+          <h2>Общий PIN доступа</h2>
+          <small>Должен совпадать на обоих ПК</small>
+        </div>
+        <div class="panel pin-box">
+          <svg class="setting-icon"><use href="#lock"/></svg>
+          <input type="text" id="paired-pin" maxlength="64" spellcheck="false" autocomplete="off" aria-label="Общий PIN доступа" placeholder="4–64 символа">
+          <button id="paired-pin-copy" class="icon pin-copy" type="button" title="Скопировать PIN" aria-label="Скопировать PIN"><svg><use href="#copy"/></svg></button>
+          <button id="paired-pin-save" class="pin-btn" type="button" hidden>Сохранить</button>
+        </div>
+      </div>
       <button class="secondary" id="unpair">Отключить устройство</button>
       <div id="confirm-forget" hidden>
         <button class="secondary" id="keep">Отмена</button>

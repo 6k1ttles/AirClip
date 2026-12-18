@@ -62,6 +62,16 @@ button.panel:hover { border-color: #8bbbff69; background-color: #263047 }
   min-width: 17px; height: 17px; padding: 0 5px; border-radius: 99px; font-size: 10.5px;
   background: #397ef438; color: #9ec5ff; display: inline-grid; place-items: center;
 }
+#settings { max-height: calc(100vh - 142px); overflow-y: auto; padding-right: 2px; margin-right: -2px }
+.access-banner {
+  display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 13px; margin-top: 9px;
+  border-radius: 13px; border-color: #c8873c7a; background: linear-gradient(110deg, #322419, #241b16);
+}
+.access-text { flex: 1; min-width: 0 }
+.access-text strong { display: block; font-size: 12.5px; line-height: 16px; color: #ffd498 }
+.access-text small { font-size: 11px; line-height: 14px; white-space: normal; color: #e2be8d }
+.access-btn { background: #d48935; color: #fff }
+.access-btn:hover { background: #e69942 }
 .update-banner {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 13px; margin-bottom: 10px;
   border-radius: 13px; border-color: #4f94ff6b; background: linear-gradient(110deg, #1b2f57, #16223d);
@@ -131,6 +141,12 @@ kbd {
   background: #397ef4; color: #fff; font-size: 12px; font-weight: 600;
 }
 .pin-btn:hover { background: #488fff }
+.pin-copy { width: 28px; height: 28px; flex: none }
+.pin-copy svg { width: 15px; height: 15px }
+.pin-hint { display: block; margin: 6px 2px 0; font-size: 11px; line-height: 15px; color: #8392ad; white-space: normal }
+.pin-pair { margin-top: 10px }
+.pin-pair .section-title { margin: 0 2px 6px }
+.pin-pair .section-title small { font-size: 11px }
 label { gap: 11px; height: 42px; padding: 0 14px; cursor: pointer; position: relative }
 label + label:before {
   content: ""; height: 1px; background: #d3ddff14; top: 0; left: 45px; right: 15px; position: absolute;
@@ -188,7 +204,7 @@ footer span svg { height: 14px; width: 14px }
   box-shadow: 0 5px 20px #0003;
 }
 #message.error { color: #ffd092; background: #302521; border-color: #97674270 }
-#devices { animation: enter .2s ease-out }
+#devices { animation: enter .2s ease-out; max-height: calc(100vh - 102px); overflow-y: auto; padding-right: 2px; margin-right: -2px }
 @keyframes enter { from { opacity: 0; transform: translateX(7px) } }
 .heading { gap: 8px; margin: -4px 0 13px -6px }
 .heading h2 { font-size: 18px }

@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import plistlib
 import re
+import ssl
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,11 @@ import webbrowser
 from pathlib import Path
 
 import aiohttp
+
+try:
+    import certifi
+except ImportError:
+    certifi = None
 
 from . import __version__
 from .config import MAC
@@ -40,6 +46,23 @@ def select_asset(assets: list[dict], mac: bool = MAC) -> tuple[str, str]:
     return "", ""
 
 
+def _github_ssl_context(mac: bool = MAC) -> ssl.SSLContext | None:
+    """Return an SSLContext backed by certifi or macOS system CA bundle when needed."""
+    if certifi is not None:
+        cafile = certifi.where()
+        if cafile and Path(cafile).is_file():
+            return ssl.create_default_context(cafile=cafile)
+    if mac and Path("/etc/ssl/cert.pem").is_file():
+        return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+    return None
+
+
+def _github_session() -> aiohttp.ClientSession:
+    ctx = _github_ssl_context()
+    connector = aiohttp.TCPConnector(ssl=ctx) if ctx is not None else aiohttp.TCPConnector()
+    return aiohttp.ClientSession(connector=connector, trust_env=True)
+
+
 async def check_latest_release(
     session: aiohttp.ClientSession | None = None,
     current_version: str = __version__,
@@ -52,7 +75,7 @@ async def check_latest_release(
         "User-Agent": f"AirClip/{current_version}",
     }
     own_session = session is None
-    client = session or aiohttp.ClientSession(trust_env=True)
+    client = session or _github_session()
     try:
         async with client.get(
             LATEST_RELEASE_URL,
@@ -126,7 +149,7 @@ async def _download_asset(
     part = dest.with_suffix(dest.suffix + ".part")
     size = 0
     own_session = session is None
-    client = session or aiohttp.ClientSession(trust_env=True)
+    client = session or _github_session()
     try:
         async with client.get(
             url,

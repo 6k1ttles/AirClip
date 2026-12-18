@@ -182,9 +182,14 @@ winget install --manifest packaging\winget
 ### Quick Start
 
 1. **Launch** AirClip on both your Mac and Windows PC on the same local network (Wi-Fi or Ethernet).
-2. **Pair devices:** Open **Devices** in both apps, select the peer, confirm the **12-digit code** matches on both screens, and approve.
-3. **Match your PIN:** Copy the **Secret PIN / Pairing Key** shown in Settings so both computers share the same PIN.
+2. **Grant Accessibility on macOS:** If prompted in the Settings window, click **Open Settings** directly inside AirClip and flip the **Accessibility** toggle on.
+3. **Pair devices & match your PIN:** Open **Devices** on both computers and select each other.
+   - **12-digit pairing code:** Verify the 12 digits match on both screens (proves mTLS identity).
+   - **Secret PIN (6 digits by default):** Shown right in the pairing card. Each device starts with its own random PIN — type the **same PIN** on both computers (e.g., copy the PIN from your first PC into the second) before clicking **Confirm** (`Коды совпадают`).
 4. **Paste anywhere:** Copy any text or screenshot on one device, focus an input field on the other, and hit **`Ctrl+Alt+V`** (Windows) or **`Cmd+Option+V`** (macOS).
+
+> [!TIP]
+> Why are there two codes? The **12-digit code** pairs the two machines once via TLS certificates. The **Secret PIN** acts as your shared clipboard access key (`Authorization: Bearer <PIN>` + AES-256-GCM key derivation) so even on untrusted/shared Wi-Fi networks only someone with the matching PIN can pull your clipboard. You can change the PIN anytime without re-pairing.
 
 > [!TIP]
 > You can disable **Auto-paste** in Settings if you prefer AirClip to only update your local clipboard without simulating `Ctrl+V` / `Cmd+V`.
@@ -246,10 +251,10 @@ AIRCLIP_TEST_MDNS=1 python -m unittest discover -s tests -v
 > macOS blocks global hotkey interception and synthetic `Cmd+V` keystrokes until **Accessibility** permission is granted to `AirClip.app`.
 
 1. Move `AirClip.app` to **`/Applications`** and open it once.
-2. Open **System Settings → Privacy & Security → Accessibility**.
-3. Click **`+`**, add **`/Applications/AirClip.app`**, and enable its toggle.
+2. Click the **"Open Settings" (`Перейти в настройки`)** button in the AirClip warning banner — it adds AirClip to the prompt and opens **System Settings → Privacy & Security → Accessibility** directly (on any macOS version).
+3. Flip the toggle next to **AirClip** to enable it. If needed, you can also click **`+`** and select `/Applications/AirClip.app`.
 4. If prompted, also allow **Local Network** and **Input Monitoring** under **Privacy & Security**.
-5. Quit AirClip completely from the menu bar icon and launch it again.
+5. Quit AirClip completely from the menu bar icon and launch it again if the shortcut does not activate immediately.
 
 > [!NOTE]
 > When replacing an unsigned build of `AirClip.app`, macOS may invalidate the previous TCC entry. Remove the old `AirClip` item (`-`) in **Accessibility** and re-add the new bundle (`+`).

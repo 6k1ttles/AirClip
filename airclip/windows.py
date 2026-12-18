@@ -253,6 +253,14 @@ class Desktop:
             post(self.tid, WM_QUIT, 0, 0)
             self.thread.join(2)
 
+    @staticmethod
+    def accessibility_granted() -> bool:
+        return True
+
+    @staticmethod
+    def open_accessibility_settings() -> None:
+        pass
+
     def menu_target(self):
         return _target(foreground()) or self.last
 

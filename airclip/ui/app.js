@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const switches = ["auto_paste", "autostart", "sound"];
-let state, selected, editing = false, busy = false, pinDirty = false, toastTimer, lastList, lastHistory;
+let state, selected, editing = false, busy = false, pinDirty = false, pairedPinDirty = false, toastTimer, lastList, lastHistory;
 let activeTab = "settings";
 let revision = 0;
 
@@ -55,6 +55,10 @@ function render(next) {
     $("pin").value = state.settings.pin || "";
     $("pin-save").hidden = true;
   }
+  if (document.activeElement !== $("paired-pin") && !pairedPinDirty) {
+    $("paired-pin").value = state.settings.pin || "";
+    $("paired-pin-save").hidden = true;
+  }
   $("version").textContent = "v" + state.version + (state.update ? " · ↑" : "");
   $("my-name").textContent = state.local.name;
   document.body.classList.toggle("online", state.online);
@@ -92,8 +96,9 @@ function render(next) {
   $("detail").title = detail;
   $("manage").firstChild.nodeValue = !state.paired && state.peers.length ? "Подключить " : "Устройства ";
   if (state.warning && prev?.warning !== state.warning) message(state.warning, true);
-  $("hotkey").classList.toggle("unavailable", !!state.warning);
+  $("hotkey").classList.toggle("unavailable", !!state.warning || !!state.accessibility_missing);
   $("hotkey").title = state.warning || "Изменить горячую клавишу";
+  $("access-banner").hidden = !state.accessibility_missing;
   if (!$("devices").hidden) renderDevices();
   if (!$("history").hidden) renderHistory();
 }
@@ -183,7 +188,11 @@ function renderDevices() {
       row.innerHTML = '<svg><use href="#laptop"/></svg><div><strong></strong><small></small></div><svg><use href="#right"/></svg>';
       row.querySelector("strong").textContent = peer.name;
       row.querySelector("small").textContent = peer.system;
-      row.onclick = () => { selected = peer; renderDevices(); };
+      row.onclick = () => {
+        selected = peer;
+        $("pair-pin").value = state.settings.pin || "";
+        renderDevices();
+      };
       $("list").append(row);
     }
   }
@@ -239,23 +248,30 @@ function closeWindow() {
 
 function resetPinEdit() {
   pinDirty = false;
-  if (state) $("pin").value = state.settings.pin || "";
+  pairedPinDirty = false;
+  if (state) {
+    $("pin").value = state.settings.pin || "";
+    $("paired-pin").value = state.settings.pin || "";
+  }
   $("pin-save").hidden = true;
+  $("paired-pin-save").hidden = true;
 }
 
-async function savePin(value = $("pin").value) {
+async function savePin(value = $("pin").value, inputEl = $("pin"), saveBtn = $("pin-save")) {
   if (!state || busy) return;
   const trimmed = value.trim();
   if (trimmed === state.settings.pin) {
     resetPinEdit();
-    $("pin").blur();
+    inputEl.blur();
     return;
   }
   pinDirty = false;
+  pairedPinDirty = false;
   await action("change", "pin", trimmed);
   $("pin").value = state.settings.pin || "";
-  $("pin-save").hidden = true;
-  $("pin").blur();
+  $("paired-pin").value = state.settings.pin || "";
+  saveBtn.hidden = true;
+  inputEl.blur();
 }
 
 $("close").onclick = closeWindow;
@@ -264,6 +280,7 @@ $("tab-history").onclick = () => { endEdit(); resetPinEdit(); setTab("history");
 $("history-clear").onclick = () => action("clear_history");
 $("check-update").onclick = () => action("check_updates");
 $("update-btn").onclick = () => action("install_update");
+$("open-accessibility").onclick = () => action("open_accessibility");
 $("connection").onclick = () => {
   if (!state) return;
   resetPinEdit();
@@ -280,7 +297,7 @@ $("pin").oninput = () => {
 $("pin").onkeydown = e => {
   if (e.key === "Enter") {
     e.preventDefault();
-    savePin();
+    savePin($("pin").value, $("pin"), $("pin-save"));
   } else if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
@@ -288,18 +305,44 @@ $("pin").onkeydown = e => {
     $("pin").blur();
   }
 };
-$("pin-save").onclick = () => savePin();
+$("pin-save").onclick = () => savePin($("pin").value, $("pin"), $("pin-save"));
+$("pin-copy").onclick = () => action("copy_pin", $("pin").value);
+$("pair-pin-copy").onclick = () => action("copy_pin", $("pair-pin").value);
+$("pair-pin").onkeydown = e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    $("confirm").click();
+  }
+};
+$("paired-pin").oninput = () => {
+  pairedPinDirty = !!state && $("paired-pin").value.trim() !== state.settings.pin;
+  $("paired-pin-save").hidden = !pairedPinDirty;
+};
+$("paired-pin").onkeydown = e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    savePin($("paired-pin").value, $("paired-pin"), $("paired-pin-save"));
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    e.stopPropagation();
+    resetPinEdit();
+    $("paired-pin").blur();
+  }
+};
+$("paired-pin-save").onclick = () => savePin($("paired-pin").value, $("paired-pin"), $("paired-pin-save"));
+$("paired-pin-copy").onclick = () => action("copy_pin", $("paired-pin").value);
 $("pin-gen").onclick = () => {
   if (!state || busy) return;
   const arr = new Uint32Array(1);
   crypto.getRandomValues(arr);
   const code = String(arr[0] % 1000000).padStart(6, "0");
   pinDirty = false;
+  pairedPinDirty = false;
   action("change", "pin", code);
 };
 $("to-settings").onclick = () => selected ? $("cancel").click() : back();
 $("cancel").onclick = () => { selected = null; renderDevices(); };
-$("confirm").onclick = () => action("pair", selected.id, selected.code);
+$("confirm").onclick = () => action("pair", selected.id, selected.code, $("pair-pin").value);
 $("unpair").onclick = () => { $("unpair").hidden = true; $("confirm-forget").hidden = false; };
 $("keep").onclick = () => { $("unpair").hidden = false; $("confirm-forget").hidden = true; };
 $("forget").onclick = () => { $("keep").click(); action("forget"); };
@@ -357,9 +400,19 @@ async function refresh() {
   const result = await window.pywebview.api.state();
   if (current === revision && !busy) render(result);
 }
+async function onWindowFocus() {
+  if (busy) return;
+  if (state?.accessibility_missing) {
+    const current = revision;
+    const result = await window.pywebview.api.recheck_accessibility();
+    if (current === revision && !busy) render(result);
+    return;
+  }
+  refresh();
+}
 window.addEventListener("pywebviewready", async () => {
   render(await window.pywebview.api.state());
-  window.addEventListener("focus", refresh);
+  window.addEventListener("focus", onWindowFocus);
   document.addEventListener("visibilitychange", refresh);
   setInterval(refresh, 1500);
 });

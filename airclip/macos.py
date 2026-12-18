@@ -103,11 +103,6 @@ class Desktop:
 
     @staticmethod
     def open_accessibility_settings() -> None:
-        try:
-            from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
-            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
-        except Exception:
-            pass
         subprocess.Popen(["open", ACCESSIBILITY_URL])
 
     @staticmethod

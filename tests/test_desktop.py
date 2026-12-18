@@ -179,14 +179,25 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(st["accessibility_missing"])
             # state() must not poll AXIsProcessTrusted repeatedly.
             self.assertEqual(self.app.desktop.accessibility_granted.call_count, 1)
-            self.bridge.open_accessibility()
+            with patch.object(self.app, "watch_accessibility_briefly") as watch:
+                self.bridge.open_accessibility()
+            watch.assert_called_once()
             self.app.desktop.open_accessibility_settings.assert_called_once()
-
             self.app.desktop.accessibility_granted.return_value = True
             st2 = self.bridge.recheck_accessibility()
             self.assertFalse(st2["accessibility_missing"])
             self.app.desktop.bind.assert_called_once_with(self.app.config.settings.hotkey)
             self.assertEqual(self.app.warning, "")
+
+    async def test_successful_paste_clears_accessibility_banner(self):
+        import airclip.app as app_mod
+        self.app.self_test = False
+        self.app.accessibility_missing = True
+        self.app.desktop.paste.return_value = True
+        self.app.desktop.accessibility_granted.return_value = True
+        with patch.object(app_mod, "MAC", True):
+            await self.app._receive(42, False)
+        self.assertFalse(self.app.accessibility_missing)
 
     def test_pair_with_pin_and_copy_pin(self):
         self.app.config = SimpleNamespace(settings=Settings(pin="111111"), change=Mock())

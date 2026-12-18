@@ -161,6 +161,7 @@ class Bridge:
         except Exception:
             log.warning("Failed to open Accessibility settings", exc_info=True)
             return {"error": "Не удалось открыть системные настройки macOS."}
+        self._app.watch_accessibility_briefly()
         return self.state()
 
     def recheck_accessibility(self):
@@ -355,6 +356,7 @@ class App:
             self.loop.close()
 
     def show(self):
+        self.refresh_accessibility()
         self.window.show()
         if MAC:
             from PyObjCTools import AppHelper
@@ -409,6 +411,8 @@ class App:
                     if payload.get("type") == "image":
                         raise TransferError("Изображение скопировано. Вставьте его вручную в нужное поле.")
                     raise TransferError("Текст скопирован. Вставьте его вручную в нужное поле.")
+                if self.accessibility_missing or self.warning:
+                    self.refresh_accessibility()
         except TransferError as exc:
             self.tray.notify(str(exc))
         except Exception:
@@ -435,12 +439,22 @@ class App:
             self.accessibility_missing = True
         return self.accessibility_missing
 
-    def _startup_accessibility_checks(self):
-        for _ in range(2):
-            if self._access_stop.wait(1.5) or self.quitting:
+    def _startup_accessibility_checks(self, attempts: int = 2, interval: float = 1.5):
+        for _ in range(attempts):
+            if self._access_stop.wait(interval) or self.quitting:
                 return
             if not self.refresh_accessibility():
                 return
+
+    def watch_accessibility_briefly(self):
+        if not MAC or self.self_test or not self.accessibility_missing:
+            return
+        threading.Thread(
+            target=self._startup_accessibility_checks,
+            args=(10, 2.0),
+            daemon=True,
+            name="AirClip Accessibility Watch",
+        ).start()
 
     def run(self):
         self.desktop = Desktop(self.trigger)

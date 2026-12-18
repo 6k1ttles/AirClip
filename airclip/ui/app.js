@@ -413,6 +413,8 @@ async function onWindowFocus() {
 window.addEventListener("pywebviewready", async () => {
   render(await window.pywebview.api.state());
   window.addEventListener("focus", onWindowFocus);
-  document.addEventListener("visibilitychange", refresh);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) onWindowFocus();
+  });
   setInterval(refresh, 1500);
 });

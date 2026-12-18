@@ -116,28 +116,52 @@ def _find_macos_app_bundle() -> Path | None:
     return None
 
 
+def _clean_env_for_relaunch() -> dict[str, str]:
+    """Strip PyInstaller _MEIPASS/_PYI variables so a relaunched onefile exe creates a fresh temp dir."""
+    env = os.environ.copy()
+    meipass = getattr(sys, "_MEIPASS", None)
+    for key in list(env):
+        if key.startswith(("_MEI", "_PYI")):
+            env.pop(key, None)
+    if meipass and "PATH" in env:
+        parts = [p for p in env["PATH"].split(os.pathsep) if p and p != meipass]
+        env["PATH"] = os.pathsep.join(parts)
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
 def _launch_windows_updater(new_exe: Path, target_exe: Path, pid: int) -> None:
     script = Path(tempfile.gettempdir()) / "airclip_update.cmd"
     content = (
         "@echo off\r\n"
         "chcp 65001 >NUL\r\n"
-        f":wait\r\n"
+        "set \"_MEIPASS=\"\r\n"
+        "set \"_MEIPASS2=\"\r\n"
+        "set \"PYINSTALLER_RESET_ENVIRONMENT=1\"\r\n"
+        ":wait\r\n"
         f"tasklist /FI \"PID eq {pid}\" 2>NUL | find /I \"{pid}\" >NUL\r\n"
         "if not errorlevel 1 (\r\n"
         "  timeout /t 1 /nobreak >NUL\r\n"
         "  goto wait\r\n"
         ")\r\n"
-        "for /L %%i in (1,1,10) do (\r\n"
+        "for /L %%i in (1,1,20) do (\r\n"
         f"  move /y \"{new_exe}\" \"{target_exe}\" >NUL 2>&1 && goto run\r\n"
         "  timeout /t 1 /nobreak >NUL\r\n"
         ")\r\n"
+        "del \"%~f0\"\r\n"
+        "exit /b 1\r\n"
         ":run\r\n"
         f"start \"\" \"{target_exe}\"\r\n"
         "del \"%~f0\"\r\n"
     )
     script.write_text(content, encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.Popen(["cmd", "/c", str(script)], creationflags=flags, close_fds=True)
+    subprocess.Popen(
+        ["cmd", "/c", str(script)],
+        creationflags=flags,
+        close_fds=True,
+        env=_clean_env_for_relaunch(),
+    )
 
 
 async def _download_asset(
@@ -221,6 +245,7 @@ async def download_and_apply_update(
                             str(mount_point),
                         ],
                         start_new_session=True,
+                        env=_clean_env_for_relaunch(),
                     )
                     quit_cb()
                     return True, f"Обновление до v{version} установлено. Перезапуск…"

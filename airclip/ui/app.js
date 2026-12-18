@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const switches = ["auto_paste", "autostart", "sound"];
 let state, selected, editing = false, busy = false, pinDirty = false, pairedPinDirty = false, toastTimer, lastList, lastHistory;
 let activeTab = "settings";
+let detailId = null;
 let revision = 0;
 
 function message(text, error = false) {
@@ -33,8 +34,19 @@ function showKeys() {
   $("hotkey").setAttribute("aria-label", "Изменить сочетание " + state.settings.hotkey);
 }
 
+function closeHistoryDetail() {
+  detailId = null;
+  $("history-detail").hidden = true;
+  $("detail-image").src = "";
+  $("detail-text").textContent = "";
+  $("detail-image-wrap").hidden = true;
+  $("detail-text-wrap").hidden = true;
+  $("detail-truncated").hidden = true;
+}
+
 function setTab(tab) {
   activeTab = tab;
+  closeHistoryDetail();
   const inDevices = !$("devices").hidden;
   $("tabs").hidden = inDevices;
   $("settings").hidden = inDevices || tab !== "settings";
@@ -44,6 +56,43 @@ function setTab(tab) {
   $("tab-settings").setAttribute("aria-selected", String(tab === "settings"));
   $("tab-history").setAttribute("aria-selected", String(tab === "history"));
   if (tab === "history" && state) renderHistory();
+}
+
+async function openHistoryDetail(itemId) {
+  if (!state || busy) return;
+  busy = true;
+  try {
+    const res = await window.pywebview.api.history_detail(itemId);
+    if (res.error) {
+      message(res.error, true);
+      return;
+    }
+    detailId = res.id;
+    $("detail-title").textContent = res.direction === "in" ? "↓ От " + res.peer : "↑ На " + res.peer;
+    $("detail-meta").textContent = res.time + " · " + res.meta + (res.kind === "image" ? " · " + res.summary : "");
+    $("detail-image-wrap").hidden = res.kind !== "image";
+    $("detail-text-wrap").hidden = res.kind !== "text";
+    if (res.kind === "image") {
+      $("detail-image").src = res.preview || "";
+      $("detail-text").textContent = "";
+      $("detail-truncated").hidden = true;
+      $("detail-open").textContent = "Открыть";
+    } else {
+      $("detail-image").src = "";
+      $("detail-text").textContent = res.text || "";
+      $("detail-truncated").hidden = !res.truncated;
+      $("detail-open").textContent = "В блокноте";
+    }
+    $("tabs").hidden = true;
+    $("settings").hidden = true;
+    $("history").hidden = true;
+    $("devices").hidden = true;
+    $("history-detail").hidden = false;
+  } catch {
+    message("Не удалось открыть запись.", true);
+  } finally {
+    busy = false;
+  }
 }
 
 function render(next) {
@@ -136,6 +185,7 @@ function renderHistory() {
     dir.className = "h-dir " + item.direction;
     dir.textContent = item.direction === "in" ? "↓ От " + item.peer : "↑ На " + item.peer;
     const meta = document.createElement("span");
+    meta.className = "h-meta";
     meta.textContent = "· " + item.time + " · " + item.meta;
     top.append(dir, meta);
 
@@ -151,8 +201,12 @@ function renderHistory() {
     copyBtn.title = "Скопировать в буфер";
     copyBtn.setAttribute("aria-label", "Скопировать в буфер");
     copyBtn.innerHTML = '<svg><use href="#copy"/></svg>';
-    copyBtn.onclick = () => action("copy_history", item.id);
+    copyBtn.onclick = e => {
+      e.stopPropagation();
+      action("copy_history", item.id);
+    };
 
+    card.onclick = () => openHistoryDetail(item.id);
     card.append(iconWrap, body, copyBtn);
     list.append(card);
   }
@@ -278,6 +332,10 @@ $("close").onclick = closeWindow;
 $("tab-settings").onclick = () => setTab("settings");
 $("tab-history").onclick = () => { endEdit(); resetPinEdit(); setTab("history"); };
 $("history-clear").onclick = () => action("clear_history");
+$("detail-back").onclick = () => setTab("history");
+$("detail-copy").onclick = () => { if (detailId !== null) action("copy_history", detailId); };
+$("detail-open").onclick = () => { if (detailId !== null) action("open_history_item", detailId); };
+$("detail-image").onclick = () => { if (detailId !== null) action("open_history_item", detailId); };
 $("check-update").onclick = () => action("check_updates");
 $("update-btn").onclick = () => action("install_update");
 $("open-accessibility").onclick = () => action("open_accessibility");
@@ -370,6 +428,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (editing) endEdit();
+    else if (!$("history-detail").hidden) setTab("history");
     else if (!$("confirm-forget").hidden) $("keep").click();
     else if (!$("devices").hidden) $("to-settings").click();
     else closeWindow();

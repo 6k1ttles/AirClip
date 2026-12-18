@@ -3,7 +3,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import logging
+import os
 import socket
+import subprocess
+import tempfile
 import threading
 from dataclasses import asdict
 from datetime import datetime
@@ -12,7 +15,7 @@ from pathlib import Path
 import webview
 
 from . import __version__
-from .clipboard import inspect_png_image
+from .clipboard import inspect_png_image, make_preview_data_url
 from .config import Config, DEFAULT_HOTKEY, MAC
 from .identity import Identity
 from .network import Network, TransferError
@@ -103,6 +106,24 @@ class Bridge:
         except Exception:
             return {"error": "Не удалось скопировать в буфер обмена."}
         return self.state()
+
+    def history_detail(self, item_id):
+        detail = self._app.get_history_detail(item_id)
+        if not detail:
+            return {"error": "Запись не найдена."}
+        return detail
+
+    def open_history_item(self, item_id):
+        try:
+            self._app.open_history_item(item_id)
+        except ValueError as exc:
+            return {"error": str(exc)}
+        except Exception:
+            log.warning("Failed to open history item", exc_info=True)
+            return {"error": "Не удалось открыть файл."}
+        res = self.state()
+        res["notice_toast"] = "Открыто во внешнем приложении"
+        return res
 
     def clear_history(self):
         self._app.clear_history()
@@ -312,6 +333,41 @@ class App:
                 if item["id"] == item_id:
                     return item["payload"]
         return None
+
+    def get_history_detail(self, item_id) -> dict | None:
+        with self._history_lock:
+            entry = next((item for item in self._history if item["id"] == item_id), None)
+            if not entry:
+                return None
+            meta = {k: entry[k] for k in ("id", "time", "direction", "kind", "peer", "summary", "meta")}
+            payload = entry["payload"]
+        data = payload.get("data", "")
+        if meta["kind"] == "text":
+            max_chars = 200_000
+            meta["truncated"] = len(data) > max_chars
+            meta["text"] = data[:max_chars]
+        else:
+            raw = base64.b64decode(data, validate=True)
+            meta["preview"] = make_preview_data_url(raw, max_side=760)
+        return meta
+
+    def open_history_item(self, item_id) -> Path:
+        payload = self.get_history_payload(item_id)
+        if not payload:
+            raise ValueError("Запись не найдена.")
+        out_dir = Path(tempfile.gettempdir()) / "AirClip-preview"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        if payload.get("type") == "image":
+            target = out_dir / f"airclip-{item_id}.png"
+            target.write_bytes(base64.b64decode(payload["data"], validate=True))
+        else:
+            target = out_dir / f"airclip-{item_id}.txt"
+            target.write_text(payload.get("data", ""), encoding="utf-8")
+        if MAC:
+            subprocess.Popen(["open", str(target)])
+        else:
+            os.startfile(str(target))
+        return target
 
     def clear_history(self) -> None:
         with self._history_lock:

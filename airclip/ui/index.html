@@ -206,6 +206,27 @@
     </div>
   </main>
 
+  <main id="history-detail" hidden>
+    <div class="heading detail-head">
+      <button class="icon" id="detail-back" title="Назад" aria-label="Назад"><svg><use href="#back"/></svg></button>
+      <div class="detail-titles">
+        <h2 id="detail-title"></h2>
+        <small id="detail-meta"></small>
+      </div>
+    </div>
+    <div id="detail-image-wrap" class="panel detail-image-wrap" hidden>
+      <img id="detail-image" alt="Предпросмотр изображения" title="Нажмите, чтобы открыть оригинал">
+    </div>
+    <div id="detail-text-wrap" class="panel detail-text-wrap" hidden>
+      <pre id="detail-text"></pre>
+      <small id="detail-truncated" class="pin-hint" hidden>Показаны первые 200 000 символов. Нажмите «Открыть», чтобы увидеть целиком.</small>
+    </div>
+    <div class="detail-actions">
+      <button id="detail-copy" class="action" type="button">Скопировать</button>
+      <button id="detail-open" class="secondary" type="button">Открыть</button>
+    </div>
+  </main>
+
   <main id="devices" hidden>
     <div class="heading">
       <button class="icon" id="to-settings" title="Назад" aria-label="Назад"><svg><use href="#back"/></svg></button>

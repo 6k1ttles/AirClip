@@ -177,15 +177,17 @@ footer span svg { height: 14px; width: 14px }
 #history { animation: enter .18s ease-out }
 .history-head { margin-top: 4px; margin-bottom: 10px }
 #history-list { max-height: 430px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px }
-.h-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 11px; border-radius: 13px }
+.h-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 11px; border-radius: 13px; overflow: hidden; cursor: pointer; transition: border-color .16s, background-color .16s }
+.h-item:hover { border-color: #8bbbff69; background-color: #20293e }
 .h-icon {
   width: 38px; height: 38px; flex: none; border-radius: 9px; background: #1c2742;
   display: grid; place-items: center; color: var(--blue); overflow: hidden; border: 1px solid #ffffff12;
 }
 .h-icon img { width: 100%; height: 100%; object-fit: cover; display: block }
-.h-body { flex: 1; min-width: 0 }
-.h-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--soft) }
-.h-dir { font-weight: 650 }
+.h-body { flex: 1; min-width: 0; overflow: hidden }
+.h-top { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--soft); min-width: 0; overflow: hidden; white-space: nowrap }
+.h-dir { font-weight: 650; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis }
+.h-meta { flex: none; white-space: nowrap }
 .h-dir.in { color: #4be6ad }
 .h-dir.out { color: #79baff }
 .h-summary {
@@ -199,6 +201,24 @@ footer span svg { height: 14px; width: 14px }
 .h-copy:hover { color: #fff; background: #397ef445; border-color: #79baff70 }
 .h-copy svg { width: 15px; height: 15px }
 .history-empty { padding-top: 64px }
+#history-detail { animation: enter .18s ease-out }
+.detail-head { margin-bottom: 12px }
+.detail-titles { flex: 1; min-width: 0 }
+.detail-titles h2 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.detail-titles small { font-size: 11.5px }
+.detail-image-wrap {
+  padding: 10px; border-radius: 14px; display: grid; place-items: center;
+  background: #0d111c; max-height: 390px; overflow: hidden;
+}
+#detail-image { max-width: 100%; max-height: 368px; object-fit: contain; border-radius: 8px; cursor: zoom-in; display: block }
+.detail-text-wrap { padding: 12px 13px; border-radius: 14px; max-height: 390px; overflow-y: auto; background: #0d111c }
+#detail-text {
+  margin: 0; font: 12.5px/1.45 ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  color: #e6efff; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+  user-select: text; -webkit-user-select: text; cursor: text;
+}
+.detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px }
+.detail-actions .action, .detail-actions .secondary { margin-top: 0 }
 #message {
   position: absolute; bottom: 9px; left: 17px; right: 17px; z-index: 3;
   color: #a2dcff; background: #192338; border: 1px solid #4976b55e;

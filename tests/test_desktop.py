@@ -64,6 +64,12 @@ class ClipboardHelperTest(unittest.TestCase):
         w, h, thumb = clipboard.inspect_png_image(png)
         self.assertEqual((w, h), (60, 30))
         self.assertTrue(thumb.startswith("data:image/png;base64,"))
+        big_buf = io.BytesIO()
+        Image.new("RGB", (1600, 800), (10, 80, 160)).save(big_buf, format="PNG")
+        preview = clipboard.make_preview_data_url(big_buf.getvalue(), max_side=400)
+        self.assertTrue(preview.startswith("data:image/png;base64,"))
+        with Image.open(io.BytesIO(base64.b64decode(preview.split(",", 1)[1]))) as prev_img:
+            self.assertLessEqual(max(prev_img.size), 400)
 
 
 @unittest.skipUnless(sys.platform == "win32", "Win32")
@@ -153,6 +159,15 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         history = self.app.history_snapshot()
         self.assertEqual(history[0]["summary"], "Изображение 12×8")
         self.assertTrue(history[0]["thumb"].startswith("data:image/png;base64,"))
+        self.assertNotIn("payload", history[0])
+        self.assertNotIn("preview", history[0])
+        detail = self.bridge.history_detail(history[0]["id"])
+        self.assertEqual(detail["kind"], "image")
+        self.assertTrue(detail["preview"].startswith("data:image/png;base64,"))
+        with patch("airclip.app.os.startfile", create=True) as startfile, \
+                patch("airclip.app.subprocess.Popen") as popen:
+            self.bridge.open_history_item(history[0]["id"])
+            self.assertTrue(startfile.called or popen.called)
 
     async def test_copy_only_with_audio(self):
         self.app.config.settings = Settings(auto_paste=False, sound=True, pin="123456")

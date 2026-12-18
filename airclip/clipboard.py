@@ -75,6 +75,18 @@ def inspect_png_image(png_bytes: bytes, thumb_size: int = 44) -> tuple[int, int,
     return width, height, data_url
 
 
+def make_preview_data_url(png_bytes: bytes, max_side: int = 760) -> str:
+    """Return a crisp PNG data-URL resized to fit max_side so WebView avoids multi-MB blobs."""
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        if max(img.size) <= max_side and len(png_bytes) <= 512 * 1024:
+            return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+        preview = img.convert("RGBA")
+        preview.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        preview.save(buf, format="PNG", compress_level=2)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def read_clipboard(
     sequence_fn: Callable[[], int] | None = None,
     image_reader: Callable[[], bytes | None] | None = None,

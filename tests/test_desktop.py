@@ -183,6 +183,11 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
                 self.bridge.open_accessibility()
             watch.assert_called_once()
             self.app.desktop.open_accessibility_settings.assert_called_once()
+
+            with patch.object(self.app, "watch_accessibility_briefly") as watch:
+                self.bridge.reset_accessibility()
+            watch.assert_called_once()
+            self.app.desktop.reset_and_prompt_accessibility.assert_called_once()
             self.app.desktop.accessibility_granted.return_value = True
             st2 = self.bridge.recheck_accessibility()
             self.assertFalse(st2["accessibility_missing"])

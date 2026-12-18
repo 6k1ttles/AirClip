@@ -261,6 +261,10 @@ class Desktop:
     def open_accessibility_settings() -> None:
         pass
 
+    @staticmethod
+    def reset_and_prompt_accessibility() -> None:
+        pass
+
     def menu_target(self):
         return _target(foreground()) or self.last
 

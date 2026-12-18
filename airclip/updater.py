@@ -19,7 +19,7 @@ except ImportError:
     certifi = None
 
 from . import __version__
-from .config import MAC
+from .config import LABEL, MAC
 
 REPO = "6k1ttles/AirClip"
 LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -238,11 +238,17 @@ async def download_and_apply_update(
                         [
                             "sh",
                             "-c",
-                            'sleep 1; rm -rf "$1" && ditto "$2" "$1" && hdiutil detach "$3" -quiet; open -n "$1"',
+                            (
+                                'sleep 1; rm -rf "$1" && ditto "$2" "$1" '
+                                '&& hdiutil detach "$3" -quiet; '
+                                'tccutil reset Accessibility "$4" >/dev/null 2>&1 || true; '
+                                'open -n "$1"'
+                            ),
                             "airclip-updater",
                             str(app_bundle),
                             str(src_app),
                             str(mount_point),
+                            LABEL,
                         ],
                         start_new_session=True,
                         env=_clean_env_for_relaunch(),

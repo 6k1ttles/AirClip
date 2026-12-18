@@ -251,10 +251,10 @@ AIRCLIP_TEST_MDNS=1 python -m unittest discover -s tests -v
 > macOS blocks global hotkey interception and synthetic `Cmd+V` keystrokes until **Accessibility** permission is granted to `AirClip.app`.
 
 1. Move `AirClip.app` to **`/Applications`** and open it once.
-2. Click the **"Open Settings" (`Перейти в настройки`)** button in the AirClip warning banner — it adds AirClip to the prompt and opens **System Settings → Privacy & Security → Accessibility** directly (on any macOS version).
-3. Flip the toggle next to **AirClip** to enable it. If needed, you can also click **`+`** and select `/Applications/AirClip.app`.
+2. Click **"Reset & Open" (`Сбросить и открыть`)** in the AirClip warning banner — it runs `tccutil reset Accessibility local.airclip.desktop` to clear any stale unsigned entry and triggers the single native macOS prompt so the new `AirClip.app` is added automatically. (You can also click **"Open manually"** to jump straight to **System Settings → Privacy & Security → Accessibility**.)
+3. Flip the toggle next to **AirClip** to enable it.
 4. If prompted, also allow **Local Network** and **Input Monitoring** under **Privacy & Security**.
-5. Quit AirClip completely from the menu bar icon and launch it again if the shortcut does not activate immediately.
+5. AirClip detects the granted permission automatically on window return or after a successful paste; restart it only if the shortcut does not activate immediately.
 
 > [!NOTE]
 > When replacing an unsigned build of `AirClip.app`, macOS may invalidate the previous TCC entry. Remove the old `AirClip` item (`-`) in **Accessibility** and re-add the new bundle (`+`).

@@ -16,6 +16,7 @@ from pynput import keyboard
 from PyObjCTools import AppHelper
 
 from .clipboard import image_to_png_bytes, png_bytes_to_tiff_bytes, read_clipboard
+from .config import LABEL
 
 ACCESSIBILITY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
 
@@ -104,6 +105,17 @@ class Desktop:
     @staticmethod
     def open_accessibility_settings() -> None:
         subprocess.Popen(["open", ACCESSIBILITY_URL])
+
+    @staticmethod
+    def reset_and_prompt_accessibility() -> None:
+        # Remove any stale TCC entry from an older unsigned build, then trigger
+        # the single native macOS prompt so the new bundle is added automatically.
+        subprocess.run(["tccutil", "reset", "Accessibility", LABEL], check=False, capture_output=True)
+        try:
+            from ApplicationServices import AXIsProcessTrustedWithOptions, kAXTrustedCheckOptionPrompt
+            AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True})
+        except Exception:
+            subprocess.Popen(["open", ACCESSIBILITY_URL])
 
     @staticmethod
     def menu_target():

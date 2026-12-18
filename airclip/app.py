@@ -164,6 +164,15 @@ class Bridge:
         self._app.watch_accessibility_briefly()
         return self.state()
 
+    def reset_accessibility(self):
+        try:
+            self._app.desktop.reset_and_prompt_accessibility()
+        except Exception:
+            log.warning("Failed to reset Accessibility permission", exc_info=True)
+            return {"error": "Не удалось сбросить разрешение в macOS."}
+        self._app.watch_accessibility_briefly()
+        return self.state()
+
     def recheck_accessibility(self):
         self._app.refresh_accessibility()
         return self.state()

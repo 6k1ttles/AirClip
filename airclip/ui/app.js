@@ -281,6 +281,7 @@ $("history-clear").onclick = () => action("clear_history");
 $("check-update").onclick = () => action("check_updates");
 $("update-btn").onclick = () => action("install_update");
 $("open-accessibility").onclick = () => action("open_accessibility");
+$("reset-accessibility").onclick = () => action("reset_accessibility");
 $("connection").onclick = () => {
   if (!state) return;
   resetPinEdit();

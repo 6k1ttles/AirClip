@@ -202,6 +202,25 @@ class Bridge:
         self._app.hide()
 
 
+_REOPEN_DELEGATE_CLS = None
+
+
+def _reopen_delegate_class():
+    global _REOPEN_DELEGATE_CLS
+    if _REOPEN_DELEGATE_CLS is None:
+        from webview.platforms.cocoa import BrowserView
+
+        class _AirClipAppDelegate(BrowserView.AppDelegate):
+            def applicationShouldHandleReopen_hasVisibleWindows_(self, _app, _has_visible_windows):
+                callback = getattr(self, "_on_reopen", None)
+                if callback is not None:
+                    callback()
+                return False
+
+        _REOPEN_DELEGATE_CLS = _AirClipAppDelegate
+    return _REOPEN_DELEGATE_CLS
+
+
 class App:
     def __init__(self, directory: Path, background=False, self_test=False):
         self.self_test = self_test
@@ -209,6 +228,7 @@ class App:
         self.warning = ""
         self.accessibility_missing = False
         self._access_stop = threading.Event()
+        self._app_delegate = None
         self.quitting = False
         self.transferring = False
         self.updating = False
@@ -241,9 +261,9 @@ class App:
         )
         self.window.events.closing += self._on_close
         if MAC:
-            self.window.events.before_show += self._accessory
-            self.window.events.shown += self._accessory
-            self.window.events.loaded += self._accessory
+            self.window.events.before_show += self._setup_macos_app
+            self.window.events.shown += self._setup_macos_app
+            self.window.events.loaded += self._setup_macos_app
 
     @staticmethod
     def _accessory():
@@ -259,10 +279,27 @@ class App:
         if image is not None:
             app.setApplicationIconImage_(image)
 
+    def _install_reopen_delegate(self):
+        if not MAC:
+            return
+        import AppKit
+
+        app = AppKit.NSApplication.sharedApplication()
+        if getattr(self, "_app_delegate", None) is not None and app.delegate() is self._app_delegate:
+            return
+        delegate = _reopen_delegate_class().alloc().init()
+        delegate._on_reopen = self.show
+        self._app_delegate = delegate
+        app.setDelegate_(delegate)
+
+    def _setup_macos_app(self):
+        self._accessory()
+        self._install_reopen_delegate()
+
     def _on_webview_start(self):
         if MAC:
             from PyObjCTools import AppHelper
-            AppHelper.callAfter(self._accessory)
+            AppHelper.callAfter(self._setup_macos_app)
 
     def _on_close(self):
         if not self.quitting:
@@ -422,16 +459,25 @@ class App:
 
     def show(self):
         self.refresh_accessibility()
-        self.window.show()
         if MAC:
             from PyObjCTools import AppHelper
 
-            def _focus():
-                self._accessory()
+            def _show():
+                self._setup_macos_app()
                 import AppKit
+
+                native = getattr(self.window, "native", None)
+                if native is not None:
+                    if native.isMiniaturized():
+                        native.deminiaturize_(None)
+                    native.makeKeyAndOrderFront_(native)
+                else:
+                    self.window.show()
                 AppKit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
 
-            AppHelper.callAfter(_focus)
+            AppHelper.callAfter(_show)
+        else:
+            self.window.show()
 
     def hide(self):
         self.window.hide()

@@ -1,12 +1,12 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 PackageIdentifier: 6k1ttles.AirClip
-PackageVersion: 1.1.7
+PackageVersion: 1.1.8
 InstallerType: portable
 Commands:
   - airclip
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/6k1ttles/AirClip/releases/download/v1.1.7/AirClip.exe
+    InstallerUrl: https://github.com/6k1ttles/AirClip/releases/download/v1.1.8/AirClip.exe
     InstallerSha256: REPLACE_WITH_RELEASE_EXE_SHA256
 ManifestType: installer
 ManifestVersion: 1.6.0

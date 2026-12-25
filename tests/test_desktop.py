@@ -233,6 +233,55 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         self.app.desktop.copy.assert_called_with({"type": "text", "data": "654321"})
         self.assertEqual(copy_res["notice_toast"], "PIN скопирован в буфер")
 
+    def test_macos_dock_reopen_delegate_and_show_deminiaturize(self):
+        import airclip.app as app_mod
+
+        class FakeBaseDelegate:
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+        fake_app = Mock()
+        fake_app.delegate.return_value = None
+        fake_native = Mock()
+        fake_native.isMiniaturized.return_value = True
+        self.app.self_test = False
+        self.app.desktop.accessibility_granted.return_value = True
+        self.app.window = SimpleNamespace(native=fake_native, show=Mock())
+        self.app._app_delegate = None
+
+        fake_appkit = SimpleNamespace(NSApplication=SimpleNamespace(sharedApplication=lambda: fake_app))
+        fake_apphelper = SimpleNamespace(callAfter=lambda fn: fn())
+        fake_cocoa = SimpleNamespace(BrowserView=SimpleNamespace(AppDelegate=FakeBaseDelegate))
+
+        with patch.object(app_mod, "MAC", True), \
+                patch.object(app_mod, "_REOPEN_DELEGATE_CLS", None), \
+                patch.object(self.app, "_accessory") as accessory, \
+                patch.dict(sys.modules, {
+                    "AppKit": fake_appkit,
+                    "PyObjCTools": SimpleNamespace(AppHelper=fake_apphelper),
+                    "webview.platforms.cocoa": fake_cocoa,
+                }):
+            self.app._install_reopen_delegate()
+            self.assertIsNotNone(self.app._app_delegate)
+            fake_app.setDelegate_.assert_called_once_with(self.app._app_delegate)
+            fake_app.delegate.return_value = self.app._app_delegate
+
+            # Installing again is a no-op while our delegate is active.
+            self.app._install_reopen_delegate()
+            self.assertEqual(fake_app.setDelegate_.call_count, 1)
+
+            # Clicking the Dock icon calls reopen handler, restores minimized window, and focuses it.
+            handled = self.app._app_delegate.applicationShouldHandleReopen_hasVisibleWindows_(fake_app, False)
+            self.assertFalse(handled)
+            accessory.assert_called_once()
+            fake_native.deminiaturize_.assert_called_once_with(None)
+            fake_native.makeKeyAndOrderFront_.assert_called_once_with(fake_native)
+            fake_app.activateIgnoringOtherApps_.assert_called_once_with(True)
+
     async def test_no_overwrite_on_failure(self):
         self.app.network.fetch.side_effect = TransferError("Нет подключения")
         await self.app._receive(42, False)

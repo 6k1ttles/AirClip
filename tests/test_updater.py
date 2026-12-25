@@ -110,3 +110,38 @@ class UpdaterUnitTest(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(restarted)
                 self.assertIn("браузере", note)
                 open_browser.assert_called_once_with(payload["html_url"])
+
+    async def test_route_fallback_retries_transport_error_not_http_status(self):
+        calls = []
+
+        class FakeSession:
+            def __init__(self, tag):
+                self.tag = tag
+
+            async def close(self):
+                pass
+
+        def make_session(trust_env=False, family=0):
+            calls.append((trust_env, family))
+            return FakeSession(len(calls))
+
+        async def flaky_op(client):
+            if client.tag == 1:
+                raise TimeoutError("direct timed out")
+            return "ok"
+
+        with patch.object(updater, "_github_session", side_effect=make_session):
+            self.assertEqual(await updater._run_with_routes(None, flaky_op), "ok")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0][0], False)
+        self.assertEqual(calls[1][0], True)
+
+        calls.clear()
+
+        async def http_error_op(_client):
+            raise RuntimeError("GitHub API returned HTTP 403")
+
+        with patch.object(updater, "_github_session", side_effect=make_session):
+            with self.assertRaises(RuntimeError):
+                await updater._run_with_routes(None, http_error_op)
+        self.assertEqual(len(calls), 1)

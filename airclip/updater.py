@@ -1,9 +1,11 @@
 """Check GitHub Releases for newer AirClip versions and apply updates safely."""
 from __future__ import annotations
 
+import logging
 import os
 import plistlib
 import re
+import socket
 import ssl
 import subprocess
 import sys
@@ -25,6 +27,20 @@ REPO = "6k1ttles/AirClip"
 LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{REPO}/releases"
 MAX_ASSET_BYTES = 256 * 1024 * 1024
+CHECK_TIMEOUT = aiohttp.ClientTimeout(total=12.0, sock_connect=6.0)
+DOWNLOAD_TIMEOUT = aiohttp.ClientTimeout(total=180.0, sock_connect=8.0)
+_ROUTES = (
+    ("direct", False, 0),
+    ("proxy", True, 0),
+    ("direct-ipv4", False, socket.AF_INET),
+)
+_RETRYABLE_ERRORS = (
+    aiohttp.ClientConnectionError,
+    aiohttp.ClientPayloadError,
+    OSError,
+    TimeoutError,
+)
+log = logging.getLogger(__name__)
 
 
 def parse_version(raw: str) -> tuple[int, ...]:
@@ -57,10 +73,30 @@ def _github_ssl_context(mac: bool = MAC) -> ssl.SSLContext | None:
     return None
 
 
-def _github_session() -> aiohttp.ClientSession:
+def _github_session(trust_env: bool = False, family: int = 0) -> aiohttp.ClientSession:
     ctx = _github_ssl_context()
-    connector = aiohttp.TCPConnector(ssl=ctx) if ctx is not None else aiohttp.TCPConnector()
-    return aiohttp.ClientSession(connector=connector, trust_env=True)
+    kwargs = {"family": family}
+    if ctx is not None:
+        kwargs["ssl"] = ctx
+    connector = aiohttp.TCPConnector(**kwargs)
+    return aiohttp.ClientSession(connector=connector, trust_env=trust_env)
+
+
+async def _run_with_routes(session: aiohttp.ClientSession | None, operation):
+    if session is not None:
+        return await operation(session)
+    last_exc = None
+    for route_name, trust_env, family in _ROUTES:
+        client = _github_session(trust_env=trust_env, family=family)
+        try:
+            return await operation(client)
+        except _RETRYABLE_ERRORS as exc:
+            last_exc = exc
+            log.warning("Update request failed via %s: %r", route_name, exc)
+        finally:
+            await client.close()
+    assert last_exc is not None
+    raise last_exc
 
 
 async def check_latest_release(
@@ -74,20 +110,18 @@ async def check_latest_release(
         "Accept-Encoding": "identity",
         "User-Agent": f"AirClip/{current_version}",
     }
-    own_session = session is None
-    client = session or _github_session()
-    try:
+
+    async def _fetch(client: aiohttp.ClientSession):
         async with client.get(
             LATEST_RELEASE_URL,
             headers=headers,
-            timeout=aiohttp.ClientTimeout(total=8.0, sock_connect=4.0),
+            timeout=CHECK_TIMEOUT,
         ) as resp:
             if resp.status != 200:
                 raise RuntimeError(f"GitHub API returned HTTP {resp.status}")
-            data = await resp.json()
-    finally:
-        if own_session:
-            await client.close()
+            return await resp.json()
+
+    data = await _run_with_routes(session, _fetch)
 
     if not isinstance(data, dict) or data.get("draft") or data.get("prerelease"):
         return None
@@ -171,30 +205,30 @@ async def _download_asset(
 ) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
-    size = 0
-    own_session = session is None
-    client = session or _github_session()
-    try:
-        async with client.get(
-            url,
-            headers={"User-Agent": f"AirClip/{__version__}"},
-            timeout=aiohttp.ClientTimeout(total=180.0, sock_connect=5.0),
-            allow_redirects=True,
-        ) as resp:
-            resp.raise_for_status()
-            if resp.content_length and resp.content_length > MAX_ASSET_BYTES:
-                raise ValueError("Файл обновления слишком большой.")
-            with part.open("wb") as fh:
-                async for chunk in resp.content.iter_chunked(65536):
-                    size += len(chunk)
-                    if size > MAX_ASSET_BYTES:
-                        raise ValueError("Файл обновления слишком большой.")
-                    fh.write(chunk)
-        os.replace(part, dest)
-    finally:
-        part.unlink(missing_ok=True)
-        if own_session:
-            await client.close()
+
+    async def _fetch(client: aiohttp.ClientSession):
+        size = 0
+        try:
+            async with client.get(
+                url,
+                headers={"User-Agent": f"AirClip/{__version__}"},
+                timeout=DOWNLOAD_TIMEOUT,
+                allow_redirects=True,
+            ) as resp:
+                resp.raise_for_status()
+                if resp.content_length and resp.content_length > MAX_ASSET_BYTES:
+                    raise ValueError("Файл обновления слишком большой.")
+                with part.open("wb") as fh:
+                    async for chunk in resp.content.iter_chunked(65536):
+                        size += len(chunk)
+                        if size > MAX_ASSET_BYTES:
+                            raise ValueError("Файл обновления слишком большой.")
+                        fh.write(chunk)
+            os.replace(part, dest)
+        finally:
+            part.unlink(missing_ok=True)
+
+    await _run_with_routes(session, _fetch)
 
 
 async def download_and_apply_update(

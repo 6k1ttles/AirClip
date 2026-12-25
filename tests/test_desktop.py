@@ -250,16 +250,23 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
         fake_native.isMiniaturized.return_value = True
         self.app.self_test = False
         self.app.desktop.accessibility_granted.return_value = True
-        self.app.window = SimpleNamespace(native=fake_native, show=Mock())
+        self.app.window = SimpleNamespace(native=fake_native, show=Mock(), hide=Mock())
         self.app._app_delegate = None
+        self.app._window_visible = False
+        self.app._app_icon_image = None
 
-        fake_appkit = SimpleNamespace(NSApplication=SimpleNamespace(sharedApplication=lambda: fake_app))
+        fake_appkit = SimpleNamespace(
+            NSApplication=SimpleNamespace(sharedApplication=lambda: fake_app),
+            NSApplicationActivationPolicyRegular=0,
+            NSApplicationActivationPolicyAccessory=1,
+            NSNormalWindowLevel=0,
+            NSImage=SimpleNamespace(alloc=lambda: SimpleNamespace(initWithData_=lambda _b: "icon")),
+        )
         fake_apphelper = SimpleNamespace(callAfter=lambda fn: fn())
         fake_cocoa = SimpleNamespace(BrowserView=SimpleNamespace(AppDelegate=FakeBaseDelegate))
 
         with patch.object(app_mod, "MAC", True), \
                 patch.object(app_mod, "_REOPEN_DELEGATE_CLS", None), \
-                patch.object(self.app, "_accessory") as accessory, \
                 patch.dict(sys.modules, {
                     "AppKit": fake_appkit,
                     "PyObjCTools": SimpleNamespace(AppHelper=fake_apphelper),
@@ -274,13 +281,22 @@ class PasteTest(unittest.IsolatedAsyncioTestCase):
             self.app._install_reopen_delegate()
             self.assertEqual(fake_app.setDelegate_.call_count, 1)
 
-            # Clicking the Dock icon calls reopen handler, restores minimized window, and focuses it.
+            # Clicking the Dock icon switches to Regular, sets normal window behavior, restores, and focuses.
             handled = self.app._app_delegate.applicationShouldHandleReopen_hasVisibleWindows_(fake_app, False)
             self.assertFalse(handled)
-            accessory.assert_called_once()
+            self.assertTrue(self.app._window_visible)
+            fake_app.setActivationPolicy_.assert_called_with(0)
+            fake_native.setLevel_.assert_called_with(0)
+            fake_native.setHidesOnDeactivate_.assert_called_with(False)
             fake_native.deminiaturize_.assert_called_once_with(None)
             fake_native.makeKeyAndOrderFront_.assert_called_once_with(fake_native)
             fake_app.activateIgnoringOtherApps_.assert_called_once_with(True)
+
+            # Hiding returns to Accessory mode and orders out the window.
+            self.app.hide()
+            self.assertFalse(self.app._window_visible)
+            fake_native.orderOut_.assert_called_once_with(fake_native)
+            fake_app.setActivationPolicy_.assert_called_with(1)
 
     async def test_no_overwrite_on_failure(self):
         self.app.network.fetch.side_effect = TransferError("Нет подключения")

@@ -132,7 +132,7 @@ class Bridge:
     def check_updates(self):
         app = self._app
         try:
-            found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=10)
+            found = asyncio.run_coroutine_threadsafe(app._check_updates(notify=False), app.loop).result(timeout=42)
         except Exception:
             log.warning("Manual update check failed", exc_info=True)
             return {"error": "Не удалось проверить обновления. Проверьте интернет."}
@@ -229,6 +229,8 @@ class App:
         self.accessibility_missing = False
         self._access_stop = threading.Event()
         self._app_delegate = None
+        self._window_visible = not background
+        self._app_icon_image = None
         self.quitting = False
         self.transferring = False
         self.updating = False
@@ -265,19 +267,38 @@ class App:
             self.window.events.shown += self._setup_macos_app
             self.window.events.loaded += self._setup_macos_app
 
-    @staticmethod
-    def _accessory():
+    def _set_macos_app_mode(self, regular: bool):
+        if not MAC:
+            return
         import io
         import AppKit
         from .icon import icon
 
         app = AppKit.NSApplication.sharedApplication()
-        app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
-        png = io.BytesIO()
-        icon(256).save(png, "PNG")
-        image = AppKit.NSImage.alloc().initWithData_(png.getvalue())
+        policy = (
+            AppKit.NSApplicationActivationPolicyRegular
+            if regular
+            else AppKit.NSApplicationActivationPolicyAccessory
+        )
+        app.setActivationPolicy_(policy)
+        image = getattr(self, "_app_icon_image", None)
+        if image is None:
+            png = io.BytesIO()
+            icon(256).save(png, "PNG")
+            image = AppKit.NSImage.alloc().initWithData_(png.getvalue())
+            self._app_icon_image = image
         if image is not None:
             app.setApplicationIconImage_(image)
+
+    def _apply_macos_window_behavior(self):
+        if not MAC:
+            return
+        import AppKit
+
+        native = getattr(self.window, "native", None)
+        if native is not None:
+            native.setLevel_(AppKit.NSNormalWindowLevel)
+            native.setHidesOnDeactivate_(False)
 
     def _install_reopen_delegate(self):
         if not MAC:
@@ -293,7 +314,8 @@ class App:
         app.setDelegate_(delegate)
 
     def _setup_macos_app(self):
-        self._accessory()
+        self._set_macos_app_mode(getattr(self, "_window_visible", False))
+        self._apply_macos_window_behavior()
         self._install_reopen_delegate()
 
     def _on_webview_start(self):
@@ -458,6 +480,7 @@ class App:
             self.loop.close()
 
     def show(self):
+        self._window_visible = True
         self.refresh_accessibility()
         if MAC:
             from PyObjCTools import AppHelper
@@ -480,7 +503,21 @@ class App:
             self.window.show()
 
     def hide(self):
-        self.window.hide()
+        self._window_visible = False
+        if MAC:
+            from PyObjCTools import AppHelper
+
+            def _hide():
+                native = getattr(self.window, "native", None)
+                if native is not None:
+                    native.orderOut_(native)
+                else:
+                    self.window.hide()
+                self._set_macos_app_mode(False)
+
+            AppHelper.callAfter(_hide)
+        else:
+            self.window.hide()
 
     def quit(self):
         self.quitting = True
